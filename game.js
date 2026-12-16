@@ -5,7 +5,7 @@ import { openSave } from './profile.js';
 import { openRoom, myPeer, newCode, packState, unpackState } from './net.js';
 import { CARD, RARITY, REGIONS, PROP_SLOTS, DECK_SIZE, allot, autoDeck, autoPlace, aiDeck, stars, skillText } from './cards.js';
 import { initCardsUI, cardHTML, cardBig, albumSheet, packsHTML, packClick, deckSheet, thumb, packFace, openPack, seasonAlbumHTML } from './cardsui.js';
-import { currentSeason, seasonCards, isLive, daysLeft, seasonStamps, rewardText, PITY } from './seasons.js';
+import { currentSeason, seasonCards, isLive, isRerun, window as seaWindow, daysLeft, seasonStamps, rewardText, PITY, SEASON_DAYS, RERUN_AFTER } from './seasons.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,8 +118,8 @@ function renderMe() {
   $('#cardsDot').textContent = SAVE.dailyReady() ? '今日赠包' : pk + ' 包待拆'; $('#cardsDot').classList.toggle('hide', !pk);
   $('#cardsInfo').textContent = `已收集 ${have} 张 · 牌组 ${p.deck.length}/${DECK_SIZE}`;
   const SEA = currentSeason(), ss = SAVE.ss(SEA.id), tierNow = SEA.tiers.filter((t) => ss.pts >= t.at).length, scl = SAVE.seasonClaimable(SEA.id).length;
-  $('#seaName').textContent = `赛季 ${SEA.id.toUpperCase()} · ${SEA.name}`;
-  $('#seaInfo').textContent = isLive(SEA) ? `${SEA.stampName} ${ss.pts} 枚 · 第 ${tierNow}/${SEA.tiers.length} 档 · 还剩 ${daysLeft(SEA)} 天` : '赛季已结束，等下个版本的新赛季';
+  $('#seaName').textContent = `赛季 ${SEA.id.toUpperCase()} · ${SEA.name}${isRerun(SEA) ? ' · 返场' : ''}`;
+  $('#seaInfo').textContent = isLive(SEA) ? `${SEA.stampName} ${ss.pts} 枚 · 第 ${tierNow}/${SEA.tiers.length} 档 · 还剩 ${daysLeft(SEA)} 天` : `${SEA.stampName} ${ss.pts} 枚 · 赛季已结束，等下一个赛季`;
   $('#seaDot').textContent = scl + ' 个奖励'; $('#seaDot').classList.toggle('hide', !scl);
   const m = SAVE.match;
   $('#mResume').classList.toggle('hide', !(m && m.S && !m.S.over));
@@ -812,7 +812,8 @@ function seasonSheet() {
     modal(`<div class="sea" style="--d:${S.colors.deep};--l:${S.colors.lake};--pp:${S.colors.paper}">
       <div class="hero" style="background-image:linear-gradient(100deg,rgba(20,40,62,.92) 30%,rgba(20,40,62,.35)),url(photos/${S.cover}.jpg)">
         <div class="ht"><small>SEASON ${S.no} · ${esc(S.place)} · ${esc(S.roll)}</small><h2>${esc(S.name)}</h2><em>${esc(S.en)}</em>
-          <p>${esc(S.blurb)}</p><span class="dates">${S.start.replace(/-/g, '.')} — ${S.end.replace(/-/g, '.')} · ${live ? `还剩 ${daysLeft(S)} 天` : '已结束'}</span></div>
+          <p>${esc(S.blurb)}</p><span class="dates">${(() => { const w = seaWindow(S) || S; return `${w.rerun ? '返场 · ' : ''}${w.start.replace(/-/g, '.')} — ${w.end.replace(/-/g, '.')} · ${live ? `还剩 ${daysLeft(S)} 天` : '已结束'}`; })()}</span>
+          <small class="srule">每个赛季两周（${SEASON_DAYS} 天）。第 ${RERUN_AFTER} 个赛季开始后，往期赛季会轮流返场：返场期间赛季包重新上架，邮戳和赛季之路接着上次的进度。</small></div>
         <div class="hp">${packFace(S.pack, p.packs[S.pack] || 0)}<div class="mrow" style="justify-content:center"><button data-pbuy2="1" ${p.coins < 300 || !live ? 'disabled' : ''}><span class="film">300</span>&nbsp;买一包</button><button class="go" data-popen2="1" ${p.packs[S.pack] > 0 ? '' : 'disabled'}>拆开（${p.packs[S.pack] || 0}）</button></div>
           <small class="pity">再开 ${PITY - ss.pity} 包必出赛季传说</small></div></div>
       <div class="sbar"><div><b>${esc(S.stampName)} ${ss.pts} 枚</b><span class="note" style="margin:0"> · ${nextT ? `再 ${nextT.at - ss.pts} 枚到下一档` : '赛季之路已走完'}</span></div><div class="xp"><i style="width:${Math.min(100, Math.round(ss.pts / lastAt * 100))}%"></i></div>

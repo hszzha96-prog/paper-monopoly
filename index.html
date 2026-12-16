@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700;900&display=swap" rel="stylesheet">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./",
-  "./game.js": "./game.js?v=3.2.1", "./world.js": "./world.js?v=3.2.1", "./engine.js": "./engine.js?v=3.2.1", "./profile.js": "./profile.js?v=3.2.1", "./net.js": "./net.js?v=3.2.1", "./data.js": "./data.js?v=3.2.1", "./cards.js": "./cards.js?v=3.2.1", "./cardsui.js": "./cardsui.js?v=3.2.1", "./seasons.js": "./seasons.js?v=3.2.1" } }</script>
+  "./game.js": "./game.js?v=3.2.2", "./world.js": "./world.js?v=3.2.2", "./engine.js": "./engine.js?v=3.2.2", "./profile.js": "./profile.js?v=3.2.2", "./net.js": "./net.js?v=3.2.2", "./data.js": "./data.js?v=3.2.2", "./cards.js": "./cards.js?v=3.2.2", "./cardsui.js": "./cardsui.js?v=3.2.2", "./seasons.js": "./seasons.js?v=3.2.2" } }</script>
 <!-- each release bumps ?v= above so a browser never mixes this page with last version's scripts -->
 <style>
 :root{--ink:#3a2a20;--ink2:rgba(58,42,32,.74);--page:#efe5cf;--page2:#e6d9bd;--core:#f8f0df;--red:#a8402f;--teal:#3f7f86;--mustard:#c99532;--sh:0 10px 22px rgba(58,30,10,.3),0 2px 4px rgba(58,30,10,.25);--f:'Noto Serif SC','Noto Serif CJK SC','Songti SC','STSong',Georgia,serif}
@@ -336,6 +336,7 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
 .sea .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:22px 24px;margin:-6px -6px 0;border-radius:3px;background-size:cover;background-position:center;color:#f3ead6;box-shadow:0 3px 10px rgba(20,40,62,.35)}
 .sea .ht small{letter-spacing:.12em;font-size:12px;opacity:.85}.sea .ht h2{font-size:clamp(36px,6vw,58px);font-weight:900;margin:4px 0 0;letter-spacing:.04em}
 .sea .ht em{font-family:Georgia,serif;font-size:18px;opacity:.9}.sea .ht p{max-width:520px;font-size:14px;line-height:1.6;margin:10px 0;opacity:.95}
+.sea .srule{display:block;margin-top:8px;font-size:12px;opacity:.8;max-width:520px;line-height:1.5}
 .sea .dates{display:inline-block;font-size:13px;background:rgba(243,234,214,.18);padding:4px 10px;border-radius:2px;border:1px solid rgba(243,234,214,.35)}
 .sea .hp{display:flex;flex-direction:column;align-items:center;gap:4px}.sea .hp .pack{width:170px}.sea .hp .mrow{margin-top:8px}.sea .pity{font-size:12px;opacity:.85}
 @media(max-width:700px){.sea .hero{grid-template-columns:1fr;justify-items:start}}
@@ -361,6 +362,6 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
 </style>
 <div id="modal"><div id="mcard" class="sheet"></div></div>
 
-<script type="module" src="./game.js?v=3.2.1"></script>
+<script type="module" src="./game.js?v=3.2.2"></script>
 </body>
 </html>
