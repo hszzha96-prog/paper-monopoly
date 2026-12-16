@@ -3,6 +3,7 @@
 // offers it, with a copy in this browser as a fallback.
 import { STARTER, item, xpNeed, MAX_LV, ROAD } from './data.js';
 import { CARD, RARITY, PACKS, STARTER_CARDS, DECK_SIZE, rollPack, autoDeck, stars } from './cards.js';
+import { seasonById, seasonCards, PITY } from './seasons.js';
 
 const LKEY = 'paper-monopoly-profile-v2', MKEY = 'paper-monopoly-match-v2';
 const fresh = (name = '旅人') => ({
@@ -11,7 +12,7 @@ const fresh = (name = '旅人') => ({
   stats: { games: 0, wins: 0, online: 0, coinsEarned: 0, bestWorth: 0, packs: 0 }, history: [], created: Date.now(),
   cards: Object.fromEntries(STARTER_CARDS.map((id) => [id, 1])), deck: [], packs: { basic: 1, premium: 0 }, daily: '', seen: [],
 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const MAXC = 4;   // copies that still count: 1 · 2 · 4 → ★1 · ★2 · ★3; past that a copy turns into film
 const lget = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const lset = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -39,7 +40,8 @@ export async function openSave() {
   p = { ...fresh(name), ...p, equip: { ...fresh().equip, ...(p.equip || {}) }, stats: { ...fresh().stats, ...(p.stats || {}) } };
   for (const s of STARTER) if (!p.owned.includes(s)) p.owned.push(s);
   p.cards = { ...(p.cards || {}) }; for (const id of STARTER_CARDS) if (!p.cards[id]) p.cards[id] = 1;
-  p.packs = { basic: 0, premium: 0, ...(p.packs || {}) };
+  p.packs = { basic: 0, premium: 0, s1: 0, ...(p.packs || {}) };
+  p.season = { ...(p.season || {}) };
   p.deck = (p.deck || []).filter((id) => p.cards[id]).slice(0, DECK_SIZE); if (p.deck.length < DECK_SIZE) p.deck = autoDeck(p.cards);
 
   let busy = false, again = false;
@@ -99,10 +101,35 @@ export async function openSave() {
     buyPack(k) { if (!api.canBuyPack(k)) return false; p.coins -= PACKS[k].price; p.packs[k] = (p.packs[k] || 0) + 1; save(); return true; },
     dailyReady: () => p.daily !== today(),
     claimDaily() { if (!api.dailyReady()) return false; p.daily = today(); p.packs.basic = (p.packs.basic || 0) + 1; save(); return true; },
-    openPack(k) {   // -> { ids, res } or null
+    openPack(k) {   // -> { ids, res, pity } or null
       if (!(p.packs[k] > 0)) return null;
-      p.packs[k]--; const ids = rollPack(k), res = api.addCards(ids); p.stats.packs = (p.stats.packs || 0) + 1; save();
-      return { ids, res };
+      const P = PACKS[k], ss = P.season ? api.ss(P.season) : null;
+      const pity = !!ss && ss.pity >= PITY - 1;
+      p.packs[k]--; const ids = rollPack(k, Math.random, pity), res = api.addCards(ids); p.stats.packs = (p.stats.packs || 0) + 1;
+      if (ss) { ss.opened++; ss.pity = ids.some((id) => CARD[id].season === P.season && CARD[id].r === 3) ? 0 : ss.pity + 1; }
+      save();
+      return { ids, res, pity };
+    },
+    // ---- seasons ----
+    ss(id) { return (p.season[id] ||= { pts: 0, claimed: [], pity: 0, opened: 0, set: false }); },
+    addStamps(id, n) { const ss = api.ss(id); ss.pts += n; return ss.pts; },
+    seasonClaimable(id) { const S = seasonById(id), ss = api.ss(id); return S.tiers.map((t, k) => k).filter((k) => ss.pts >= S.tiers[k].at && !ss.claimed.includes(k)); },
+    seasonHave(id) { return seasonCards(id).filter((c) => p.cards[c.id]).length; },
+    claimTier(id, k) {   // -> reward or null
+      const S = seasonById(id), ss = api.ss(id), t = S.tiers[k];
+      if (!t || ss.pts < t.at || ss.claimed.includes(k)) return null;
+      ss.claimed.push(k); const r = t.reward;
+      if (r.pack) p.packs[r.pack] = (p.packs[r.pack] || 0) + (r.n || 1);
+      if (r.coins) p.coins += r.coins;
+      if (r.item && !p.owned.includes(r.item)) p.owned.push(r.item);
+      if (r.card) api.addCards([r.card]);
+      if (r.title) p.title = r.title;
+      save(); return r;
+    },
+    claimSet(id) {
+      const S = seasonById(id), ss = api.ss(id);
+      if (ss.set || api.seasonHave(id) < seasonCards(id).length) return null;
+      ss.set = true; p.coins += S.setReward.coins || 0; if (S.setReward.title) p.title = S.setReward.title; save(); return S.setReward;
     },
     setDeck(d) { p.deck = d.filter((id) => p.cards[id]).slice(0, DECK_SIZE); save(); },
     record(entry) { p.history.unshift(entry); p.history.length = Math.min(p.history.length, 20); },

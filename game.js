@@ -4,7 +4,8 @@ import { Game, newState, PROPS, groupTiles } from './engine.js';
 import { openSave } from './profile.js';
 import { openRoom, myPeer, newCode, packState, unpackState } from './net.js';
 import { CARD, RARITY, REGIONS, PROP_SLOTS, DECK_SIZE, allot, autoDeck, autoPlace, aiDeck, stars, skillText } from './cards.js';
-import { initCardsUI, cardHTML, cardBig, albumSheet, packsHTML, packClick, deckSheet, thumb } from './cardsui.js';
+import { initCardsUI, cardHTML, cardBig, albumSheet, packsHTML, packClick, deckSheet, thumb, packFace, openPack, seasonAlbumHTML } from './cardsui.js';
+import { currentSeason, seasonCards, isLive, daysLeft, seasonStamps, rewardText, PITY } from './seasons.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,6 +117,10 @@ function renderMe() {
   const pk = (p.packs.basic || 0) + (p.packs.premium || 0) + (SAVE.dailyReady() ? 1 : 0), have = Object.keys(p.cards).filter((k) => CARD[k]).length;
   $('#cardsDot').textContent = SAVE.dailyReady() ? '今日赠包' : pk + ' 包待拆'; $('#cardsDot').classList.toggle('hide', !pk);
   $('#cardsInfo').textContent = `已收集 ${have} 张 · 牌组 ${p.deck.length}/${DECK_SIZE}`;
+  const SEA = currentSeason(), ss = SAVE.ss(SEA.id), tierNow = SEA.tiers.filter((t) => ss.pts >= t.at).length, scl = SAVE.seasonClaimable(SEA.id).length;
+  $('#seaName').textContent = `赛季 ${SEA.id.toUpperCase()} · ${SEA.name}`;
+  $('#seaInfo').textContent = isLive(SEA) ? `${SEA.stampName} ${ss.pts} 枚 · 第 ${tierNow}/${SEA.tiers.length} 档 · 还剩 ${daysLeft(SEA)} 天` : '赛季已结束，等下个版本的新赛季';
+  $('#seaDot').textContent = scl + ' 个奖励'; $('#seaDot').classList.toggle('hide', !scl);
   const m = SAVE.match;
   $('#mResume').classList.toggle('hide', !(m && m.S && !m.S.over));
   if (m && m.S) $('#resumeInfo').textContent = `${m.seats.map((s) => s.nm).join('、')} · 第 ${Math.ceil(m.S.turn / m.seats.length)} 轮`;
@@ -124,6 +129,7 @@ $('#myname').addEventListener('change', () => { const v = $('#myname').value.tri
 $('#mRoom').onclick = () => openHostRoom();
 $('#mQuick').onclick = () => quickStart();
 $('#mCards').onclick = () => albumSheet();
+$('#mSeason').onclick = () => seasonSheet();
 $('#mShop').onclick = () => shopSheet();
 $('#mRoad').onclick = () => roadSheet();
 $('#mRec').onclick = () => recordsSheet();
@@ -716,9 +722,12 @@ function finishMatch(G, mePi, online) {
     const res = settle({ rank, n, stats: st, online, turns: Math.round(S.turn / n) });
     p.coins += res.coins; p.stats.games++; if (rank === 0) p.stats.wins++; if (online) p.stats.online++; p.stats.coinsEarned += res.coins; p.stats.bestWorth = Math.max(p.stats.bestWorth, G.netWorth(mePi));
     const up = SAVE.addXP(res.xp);
+    const SEA = currentSeason(), seaLive = isLive(SEA), stamps = seaLive ? seasonStamps({ rank, n, skills: (S.players[mePi].hand || []).filter((h) => h.u).length }) : 0;
+    const seaFrom = SAVE.ss(SEA.id).pts; if (stamps) SAVE.addStamps(SEA.id, stamps);
+    const seaNew = SEA.tiers.filter((t) => seaFrom < t.at && SAVE.ss(SEA.id).pts >= t.at).length;
     SAVE.record({ at: Date.now(), rank: rank + 1, n, coins: res.coins, xp: res.xp, online, worth: G.netWorth(mePi), names: S.players.map((q) => q.name).slice(0, 4), tally: !!S.byTally });
     SAVE.save();
-    gainHTML = `<div class="gain">${res.lines.map(([l, v]) => `<span>${esc(l)}</span><span class="film">+${v}</span>`).join('')}<span><b>合计</b></span><span class="film">+${res.coins} 胶片</span><span>经验</span><span>+${res.xp}</span></div>`;
+    gainHTML = `<div class="gain">${res.lines.map(([l, v]) => `<span>${esc(l)}</span><span class="film">+${v}</span>`).join('')}<span><b>合计</b></span><span class="film">+${res.coins} 胶片</span><span>经验</span><span>+${res.xp}</span>${stamps ? `<span>${SEA.id.toUpperCase()} ${esc(SEA.stampName)}</span><span style="color:#2f5f8a">+${stamps} 枚</span>` : ''}</div>${seaNew ? `<div class="lvup" style="background:#3d7aa6;color:#f3ead6">赛季之路解锁了 ${seaNew} 档奖励，去「赛季 ${SEA.id.toUpperCase()}」领取。</div>` : ''}`;
     lvHTML = `<div class="xp"><i id="sxp" style="width:${fromLv >= MAX_LV ? 100 : Math.round(fromXP / xpNeed(fromLv) * 100)}%"></i></div><p class="note" id="sxpt">Lv ${fromLv}</p>${up ? `<div class="lvup">升到 ${p.level} 级！成长之路上有 ${SAVE.claimable().length} 个奖励等你去领。</div>` : ''}`;
   }
   modal(`<div class="band" style="background:#3a2a20"><small>${S.byTally ? '提前结算' : '对局结束'}</small><h2>${esc(S.players[S.ranks[0]]?.name || '')} 赢了</h2></div><table class="rents">${rankRows}</table>${gainHTML}${lvHTML}<div class="mrow"><button class="go" id="sback">回大厅</button></div>`, 'wide');
@@ -747,10 +756,10 @@ function shopSheet() {
       <p class="note">对局结束会按名次、收租、集齐整组和盖房发胶片。棋子在开局时带进对局，其他东西马上就换到棋盘上。</p>
       <div class="tabs">${[['pack', '卡包'], ...CATS].map(([c, l]) => `<button data-cat="${c}" class="${c === shopCat ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${shopCat === 'pack' ? packsHTML() : ''}<div class="shop">${list.map((it) => {
-        const own = SAVE.owns(it.id), lock = !own && p.level < (it.lvl || 1);
+        const own = SAVE.owns(it.id), lock = !own && (it.season || p.level < (it.lvl || 1));
         const btn = own ? (it.cat === 'landmark' ? `<button data-eq="${it.id}" class="${isOn(it) ? 'alt' : ''}">${isOn(it) ? '收起来' : '摆出来'}</button>` : isOn(it) ? '<button disabled>使用中</button>' : `<button data-eq="${it.id}" class="alt">使用</button>`)
-          : lock ? `<button disabled>Lv ${it.lvl} 解锁</button>` : `<button data-buy="${it.id}" class="go" ${p.coins < it.price ? 'disabled' : ''}>买下</button>`;
-        return `<div class="it ${isOn(it) ? 'on' : ''}">${isOn(it) ? '<span class="tag">使用中</span>' : ''}<div class="pv">${previewHTML(it)}</div><b>${esc(it.name)}</b><p>${esc(it.desc)}</p><div class="ft">${own ? '<span class="note" style="margin:0">已拥有</span>' : `<span class="film">${it.price}</span>`}${btn}</div></div>`;
+          : lock ? `<button disabled>${it.season ? '赛季之路奖励' : `Lv ${it.lvl} 解锁`}</button>` : `<button data-buy="${it.id}" class="go" ${p.coins < it.price ? 'disabled' : ''}>买下</button>`;
+        return `<div class="it ${isOn(it) ? 'on' : ''}">${isOn(it) ? '<span class="tag">使用中</span>' : ''}<div class="pv">${previewHTML(it)}</div><b>${esc(it.name)}</b><p>${esc(it.desc)}</p><div class="ft">${own ? '<span class="note" style="margin:0">已拥有</span>' : it.season ? '<span class="sslab">S1 限定</span>' : `<span class="film">${it.price}</span>`}${btn}</div></div>`;
       }).join('')}</div><div class="mrow"><button id="shx">合上</button></div>`, 'xwide');
     closable = () => renderMe();
     $('#mcard').onclick = async (e) => {
@@ -788,6 +797,41 @@ function roadSheet() {
   const box = $('#roadbox'); box.scrollLeft = Math.max(0, pts[p.level - 1][0] - box.clientWidth / 2);
   $('#mcard').onclick = (e) => { const b = e.target.closest('button[data-claim]'); if (!b) return; const r = SAVE.claim(+b.dataset.claim); if (r) toast(r.coins ? `领到 ${r.coins} 胶片` : r.pack ? '领到一个卡包，去「卡包与卡册」拆开' : `领到「${item(r.item)?.name}」`); roadSheet(); renderMe(); };
   $('#rdx').onclick = () => { closeModal(); renderMe(); };
+}
+// ---- the season page: theme, stamp road, season cards, season pack ------------------------------------------------------
+function seasonSheet() {
+  const S = currentSeason(), draw = () => {
+    const p = SAVE.p, ss = SAVE.ss(S.id), live = isLive(S), cards = seasonCards(S.id), have = SAVE.seasonHave(S.id);
+    const nextT = S.tiers.find((t) => ss.pts < t.at), lastAt = S.tiers[S.tiers.length - 1].at;
+    const stamps = S.tiers.map((t, k) => {
+      const got = ss.claimed.includes(k), can = ss.pts >= t.at && !got, r = t.reward;
+      const pic = r.card ? `<img alt="" src="${thumb(r.card)}">` : r.pack ? `<span class="ic pk${r.pack === 'premium' ? ' pm' : r.pack === 'basic' ? ' bs' : ''}"></span>` : r.item ? `<img alt="" src="${W.preview('frame', r.item)}">` : `<span class="ic film"></span>`;
+      return `<div class="stp ${got ? 'got' : can ? 'can' : ss.pts >= t.at ? '' : 'lock'} ${r.card || r.title ? 'big' : ''}"><div class="in"><small>第 ${k + 1} 档</small><div class="pic">${pic}</div><b>${esc(rewardText(r, item))}</b><span class="at">${t.at} 枚</span>
+        ${can ? `<button class="go" data-tier="${k}">领取</button>` : got ? '<i class="pm">已领取</i>' : ''}</div></div>`;
+    }).join('');
+    modal(`<div class="sea" style="--d:${S.colors.deep};--l:${S.colors.lake};--pp:${S.colors.paper}">
+      <div class="hero" style="background-image:linear-gradient(100deg,rgba(20,40,62,.92) 30%,rgba(20,40,62,.35)),url(photos/${S.cover}.jpg)">
+        <div class="ht"><small>SEASON ${S.no} · ${esc(S.place)} · ${esc(S.roll)}</small><h2>${esc(S.name)}</h2><em>${esc(S.en)}</em>
+          <p>${esc(S.blurb)}</p><span class="dates">${S.start.replace(/-/g, '.')} — ${S.end.replace(/-/g, '.')} · ${live ? `还剩 ${daysLeft(S)} 天` : '已结束'}</span></div>
+        <div class="hp">${packFace(S.pack, p.packs[S.pack] || 0)}<div class="mrow" style="justify-content:center"><button data-pbuy2="1" ${p.coins < 300 || !live ? 'disabled' : ''}><span class="film">300</span>&nbsp;买一包</button><button class="go" data-popen2="1" ${p.packs[S.pack] > 0 ? '' : 'disabled'}>拆开（${p.packs[S.pack] || 0}）</button></div>
+          <small class="pity">再开 ${PITY - ss.pity} 包必出赛季传说</small></div></div>
+      <div class="sbar"><div><b>${esc(S.stampName)} ${ss.pts} 枚</b><span class="note" style="margin:0"> · ${nextT ? `再 ${nextT.at - ss.pts} 枚到下一档` : '赛季之路已走完'}</span></div><div class="xp"><i style="width:${Math.min(100, Math.round(ss.pts / lastAt * 100))}%"></i></div>
+        <p class="note" style="margin:2px 0 0;font-size:12px">每打完一局都能拿邮戳：参加 30 枚，名次越靠前越多，第一名再加 20 枚，打出的技能卡每张 2 枚。</p></div>
+      <div class="track">${stamps}</div>
+      <div style="margin-top:16px">${seasonAlbumHTML(S)}</div>
+      <div class="mrow"><button id="seax">合上</button></div></div>`, 'xwide');
+    closable = () => renderMe();
+    $('#mcard').onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b?.dataset.tier) { const r = SAVE.claimTier(S.id, +b.dataset.tier); if (r) { toast('领到 ' + rewardText(r, item)); if (r.item === S.frame) { SAVE.equip('frame', r.item); applyEquip(); } } draw(); renderMe(); return; }
+      if (b?.dataset.pbuy2) { if (SAVE.buyPack(S.pack)) toast('买了一包' + S.name + '赛季包'); draw(); renderMe(); return; }
+      if (b?.dataset.popen2) { openPack(S.pack, () => { seasonSheet(); renderMe(); }); return; }
+      if (b?.dataset.sset) { const r = SAVE.claimSet(S.id); if (r) toast(`集齐了！领到 ${r.coins} 胶片和称号「${r.title}」`); draw(); renderMe(); return; }
+      if (b?.id === 'seax') { closeModal(); renderMe(); return; }
+      if (e.target.closest('.hp .pack') && p.packs[S.pack] > 0) openPack(S.pack, () => { seasonSheet(); renderMe(); });
+    };
+  };
+  draw();
 }
 function recordsSheet() {
   const p = SAVE.p, h = p.history;

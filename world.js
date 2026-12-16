@@ -82,6 +82,24 @@ function photoPaint(img, { band, title, sub, foot = '', frame = 'f.cream' }) {
       if (foot) P.text(foot, box.x1 - m, bot * 0.25, { size: h * 0.04, color: P2.rgba(C.ink, 0.6), italic: true, align: 'right', font: SERIF });
       P.innerShade('#3a2010', { alpha: 0.18, blurPx: 10 }); return;
     }
+    if (frame === 'f.s1') {   // S1 airmail postcard: red-blue diagonal border, lake-blue band, a round Windermere postmark
+      P.gradient('#f6efde', '#e9dfc6', 0.3);
+      P.layer((g) => {
+        const s = m * 0.9; g.save(); g.beginPath(); g.rect(box.x0, 0, w, h); g.rect(box.x0 + m * 0.75, m * 0.75, w - m * 1.5, h - m * 1.5); g.clip('evenodd');
+        for (let k = -h; k < w + h; k += s * 2) { g.fillStyle = (Math.round(k / (s * 2)) % 2) ? '#b8402f' : '#2f5f8a'; g.beginPath(); g.moveTo(box.x0 + k, 0); g.lineTo(box.x0 + k + s, 0); g.lineTo(box.x0 + k + s - h, h); g.lineTo(box.x0 + k - h, h); g.fill(); }
+        g.restore();
+      }, '#2f5f8a', { depth: 0.4, lip: 0.2 });
+      const top = h - h * 0.21, bot = h * 0.14;
+      P.layer((g) => drawCover(g, img, box.x0 + m * 1.2, bot, box.x1 - m * 1.2, top), '#000', { depth: 0.8, lip: 0.5, shade: 0.4 });
+      P.layer(rect(box.x0 + m * 1.1, top + m * 0.4, box.x1 - m * 1.1, h - m * 1.1), '#2f5f8a', { depth: 0.9 });
+      P.text(title, cx, top + (h - m * 1.1 - top) * 0.5 + m * 0.2, { size: ts() * 0.92, color: '#f6efde', weight: 700, font: SERIF, layer: true, depth: 0.4 });
+      const pr = w * 0.15, px = box.x1 - m * 1.2 - pr * 0.9, py = bot + pr * 1.05;
+      P.layer((g) => { g.save(); g.lineWidth = pr * 0.09; g.strokeStyle = '#000'; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(px, py, pr * 0.7, 0, Math.PI * 2); g.stroke();
+        for (let k = 0; k < 3; k++) { g.beginPath(); for (let x = 0; x <= pr * 2.2; x += pr * 0.1) g.lineTo(px - pr * 2.6 + x, py - pr * 0.35 + k * pr * 0.35 + Math.sin(x / pr * 5) * pr * 0.08); g.stroke(); } g.restore(); }, 'rgba(36,73,107,0.75)', { depth: 0.2 });
+      P.text('S1', px, py - pr * 0.12, { size: pr * 0.55, color: 'rgba(36,73,107,0.85)', weight: 900, font: SERIF });
+      if (foot) P.text(foot, box.x0 + m * 1.3, bot * 0.55, { size: h * 0.04, color: 'rgba(36,73,107,0.85)', weight: 700, italic: true, align: 'left', font: SERIF });
+      P.innerShade('#3a2010', { alpha: 0.18, blurPx: 10 }); return;
+    }
     if (frame === 'f.film') {   // black film base, sprocket holes down both sides, the colour as a thin stripe
       P.gradient('#2e2a27', '#1f1c1a', 0.1);
       const sx = m * 0.55;

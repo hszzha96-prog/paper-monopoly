@@ -80,13 +80,14 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
     <div class="stats"><div><b id="sg">0</b><span>对局</span></div><div><b id="sw">0</b><span>第一名</span></div><div><b id="so">0</b><span>联机</span></div></div>
   </div>
   <div id="menu">
-    <div class="title sheet"><h1>旅拍大富翁</h1><p class="note" style="margin:4px 0 0">纸雕版 · 你的照片就是地产 · v3.1</p></div>
+    <div class="title sheet"><h1>旅拍大富翁</h1><p class="note" style="margin:4px 0 0">纸雕版 · 你的照片就是地产 · v3.2</p></div>
     <button class="ticket hide" id="mResume" style="--c:#3f7f86"><span class="stub">续</span><span class="tx"><b>继续上一局</b><small id="resumeInfo"></small></span></button>
     <button class="ticket" id="mQuick" style="--c:#a8402f"><span class="stub">开</span><span class="tx"><b>一键配置并开局</b><small>自动选牌布阵，和两位电脑马上开打</small></span></button>
     <button class="ticket" id="mRoom" style="--c:#8a3a2a"><span class="stub">局</span><span class="tx"><b>开个对战房间</b><small>请电脑或朋友入座，开局前布阵</small></span></button>
     <button class="ticket" id="mCards" style="--c:#2f4a78"><span class="stub">卡</span><span class="tx"><b>卡包与卡册</b><small id="cardsInfo">拆包收集照片卡</small></span><span class="dot hide" id="cardsDot"></span></button>
     <button class="ticket" id="mShop" style="--c:#c99532"><span class="stub">店</span><span class="tx"><b>纸雕商店</b><small>棋子 · 卡框 · 棋盘纸 · 天气 · 地标</small></span></button>
     <button class="ticket" id="mRoad" style="--c:#6f8c5c"><span class="stub">路</span><span class="tx"><b>成长之路</b><small id="roadInfo">一级一站，沿着相册走</small></span><span class="dot hide" id="roadDot"></span></button>
+    <button class="ticket season" id="mSeason"><span class="stub">S1</span><span class="tx"><b id="seaName">赛季 S1</b><small id="seaInfo"></small></span><span class="dot hide" id="seaDot"></span></button>
     <button class="ticket" id="mRec" style="--c:#7d6aa0"><span class="stub">录</span><span class="tx"><b>战绩</b><small>最近 20 局</small></span></button>
   </div>
   <div id="rooms" class="sheet">
@@ -300,6 +301,62 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
 @keyframes skin{0%{transform:translateY(60vh) rotate(-12deg) scale(.6);opacity:0}22%{transform:translateY(0) rotate(-2deg) scale(1);opacity:1}78%{transform:translateY(0) rotate(1deg) scale(1);opacity:1}100%{transform:translateY(-40vh) scale(.5);opacity:0}}
 </style>
 <div id="skfx"></div>
+
+<style>
+/* ---- seasons ---- */
+#menu{max-height:calc(100vh - 36px);overflow:auto;padding:2px 4px 6px}
+.ticket.season{background:linear-gradient(100deg,#24496b,#3d7aa6 70%,#5d97bd);color:#f3ead6}
+.ticket.season .stub{background:repeating-linear-gradient(-45deg,#b8402f 0 7px,#f3ead6 7px 11px,#2f5f8a 11px 18px,#f3ead6 18px 22px);color:#24496b;text-shadow:0 0 4px #f3ead6,0 0 8px #f3ead6;font-style:italic;font-size:20px}
+.ticket.season .tx small{color:rgba(243,234,214,.85)}
+
+.sslab{font-size:12px;font-weight:900;color:#2f5f8a;font-style:italic}
+/* season cards */
+.pc.ss{background:#eef2f4 radial-gradient(120% 80% at 20% 0%,rgba(255,255,255,.9),transparent 60%)}
+.pc.ss.r1,.pc.ss.r0{box-shadow:inset 0 0 0 2px #3d7aa6,inset 0 0 0 4px #eef2f4,inset 0 0 0 5px rgba(184,64,47,.45),0 2px 0 rgba(58,30,10,.22),0 5px 12px rgba(36,73,107,.25)}
+.pc .sr{position:absolute;right:calc(var(--w)*.06);top:calc(var(--w)*-.035);width:calc(var(--w)*.2);padding:.15em 0 .35em;background:#2f5f8a;color:#f3ead6;font-style:normal;font-weight:900;font-size:.72em;text-align:center;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);box-shadow:0 1px 2px rgba(0,0,0,.3);z-index:1}
+.pc.ss .st{top:calc(var(--w)*.24)}
+.seatab{background:#2f5f8a!important;color:#f3ead6!important}.seatab.on{background:#24496b!important;outline:2px solid #c99532}
+/* the season pack: an airmail envelope */
+.pack.env{background:#f4eedf;border:9px solid transparent;border-image:repeating-linear-gradient(-45deg,#b8402f 0 9px,#f4eedf 9px 13px,#2f5f8a 13px 22px,#f4eedf 22px 26px) 9;color:#24496b;padding:12px 10px;border-radius:2px}
+.pack.env .estamp{position:absolute;right:8px;top:8px;width:46px;height:56px;background-size:cover;background-position:center;outline:3px solid #f4eedf;
+  -webkit-mask:radial-gradient(circle,#0000 2.4px,#000 2.9px) -4px -4px/8px 8px round,linear-gradient(#000 0 0) 4px 4px/calc(100% - 8px) calc(100% - 8px) no-repeat;mask:radial-gradient(circle,#0000 2.4px,#000 2.9px) -4px -4px/8px 8px round,linear-gradient(#000 0 0) 4px 4px/calc(100% - 8px) calc(100% - 8px) no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.pack.env .epost{position:absolute;right:30px;top:30px;width:58px;height:58px;border-radius:50%;border:2px solid rgba(36,73,107,.75);box-shadow:inset 0 0 0 5px rgba(36,73,107,0),inset 0 0 0 6.5px rgba(36,73,107,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-14deg);font:900 7.5px/1.25 Georgia,serif;color:rgba(36,73,107,.8);letter-spacing:.04em;z-index:1}
+.pack.env .ewave{position:absolute;left:10px;right:56px;top:46px;height:22px;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(36,73,107,.55) 5px 6.5px,transparent 6.5px 8px);-webkit-mask:radial-gradient(10px 5px at 50% 0,#000 98%,#0000) 0 0/20px 8px repeat;mask:none;opacity:.7}
+.pack.env .seal{top:52%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.35),transparent 40%),#2f5f8a}
+.pack.env b{font-size:18px;color:#24496b}.pack.env small{color:#2f5f8a;opacity:.9;letter-spacing:.06em}
+.pack.env .avion{position:absolute;left:8px;top:8px;font:900 8px/1 Georgia,serif;letter-spacing:.12em;color:#f4eedf;background:#2f5f8a;padding:3px 5px;border-radius:1px}
+.pack.env:hover{transform:translateY(-4px) rotate(1.5deg)}
+.pkit .pack.env .epost,.pkit .pack.env .ewave{display:none}.pkit .pack.env .estamp{width:32px;height:40px}.pkit .pack.env .avion{font-size:6.5px}.pkit .pack.env b{font-size:15px}
+.pkit.sea{background:linear-gradient(100deg,rgba(61,122,166,.18),rgba(243,234,214,.7))}
+.opening.sea .pcback{background:#eef2f4;background-image:repeating-linear-gradient(-45deg,rgba(184,64,47,.25) 0 6px,transparent 6px 10px,rgba(47,95,138,.25) 10px 16px,transparent 16px 20px)}
+.opening.sea .pcback b{color:#2f5f8a}
+/* season page */
+.sea .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:22px 24px;margin:-6px -6px 0;border-radius:3px;background-size:cover;background-position:center;color:#f3ead6;box-shadow:0 3px 10px rgba(20,40,62,.35)}
+.sea .ht small{letter-spacing:.12em;font-size:12px;opacity:.85}.sea .ht h2{font-size:clamp(36px,6vw,58px);font-weight:900;margin:4px 0 0;letter-spacing:.04em}
+.sea .ht em{font-family:Georgia,serif;font-size:18px;opacity:.9}.sea .ht p{max-width:520px;font-size:14px;line-height:1.6;margin:10px 0;opacity:.95}
+.sea .dates{display:inline-block;font-size:13px;background:rgba(243,234,214,.18);padding:4px 10px;border-radius:2px;border:1px solid rgba(243,234,214,.35)}
+.sea .hp{display:flex;flex-direction:column;align-items:center;gap:4px}.sea .hp .pack{width:170px}.sea .hp .mrow{margin-top:8px}.sea .pity{font-size:12px;opacity:.85}
+@media(max-width:700px){.sea .hero{grid-template-columns:1fr;justify-items:start}}
+.sea .sbar{margin:14px 0 6px}.sea .sbar .xp i{background:linear-gradient(90deg,#3d7aa6,#c99532)}
+.sea .track{display:flex;gap:12px;overflow-x:auto;padding:10px 4px 14px;scroll-snap-type:x proximity}
+.stp{flex:none;width:136px;scroll-snap-align:start;padding:6px;background:#f6efdf;filter:drop-shadow(0 2px 3px rgba(36,30,20,.3));
+  -webkit-mask:radial-gradient(circle,#0000 3px,#000 3.5px) -5px -5px/10px 10px round,linear-gradient(#000 0 0) 5px 5px/calc(100% - 10px) calc(100% - 10px) no-repeat;mask:radial-gradient(circle,#0000 3px,#000 3.5px) -5px -5px/10px 10px round,linear-gradient(#000 0 0) 5px 5px/calc(100% - 10px) calc(100% - 10px) no-repeat}
+.stp .in{height:100%;min-height:200px;padding:8px;border:1px solid rgba(36,73,107,.35);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;position:relative;background:linear-gradient(#fbf6ea,#efe6d0)}
+.stp small{font-size:11px;color:#2f5f8a;font-weight:700;letter-spacing:.06em}.stp b{font-size:12px;line-height:1.3;flex:1}.stp .at{font-size:12px;font-style:italic;font-weight:900;color:#24496b}
+.stp .pic{width:100%;height:64px;display:grid;place-items:center;overflow:hidden;border-radius:1px}.stp .pic img{max-width:100%;max-height:64px;object-fit:cover}
+.stp .ic{width:40px;height:50px;border-radius:3px;display:block;box-shadow:0 2px 3px rgba(0,0,0,.25)}
+.stp .ic.pk{background:#f4eedf;border:5px solid transparent;border-image:repeating-linear-gradient(-45deg,#b8402f 0 5px,#f4eedf 5px 7px,#2f5f8a 7px 12px,#f4eedf 12px 14px) 5}
+.stp .ic.pk.pm{background:linear-gradient(160deg,#4a6a98,#2f4a78);border:0}.stp .ic.pk.bs{background:linear-gradient(160deg,#d8b98a,#b48d5c);border:0}
+.stp .ic.film{border-radius:50%;width:44px;height:44px;background:radial-gradient(circle,#3a2a20 0 22%,#c99532 24% 62%,#8a5a20 64%)}
+.stp button{padding:6px 10px;min-height:32px;font-size:13px}
+.stp.lock .in{filter:grayscale(.7);opacity:.6}.stp.can{animation:ready 1.2s infinite alternate}
+.stp.got .pm{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-16deg);width:84px;height:84px;border-radius:50%;border:3px double rgba(184,64,47,.7);color:rgba(184,64,47,.85);display:grid;place-items:center;font:900 14px var(--f);font-style:normal;background:rgba(246,239,223,.4)}
+.stp.big{width:160px}.stp.big .in{background:linear-gradient(#fbf3dc,#f0dfb0)}
+.seabar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 16px;border-radius:3px;background:linear-gradient(100deg,var(--d),var(--l));color:#f3ead6}
+.seabar small{display:block;font-size:12px;letter-spacing:.1em;opacity:.85}.seabar b{font-size:26px;font-weight:900;margin-right:8px}.seabar span{font-family:Georgia,serif;font-style:italic;opacity:.9}
+.seaprog{min-width:260px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.seaprog span{font-family:var(--f);font-style:normal}.seaprog .xp{width:100%;margin:2px 0;background:rgba(243,234,214,.25)}.seaprog .xp i{background:linear-gradient(90deg,#c99532,#f3ead6)}
+.seaprog button{padding:7px 10px;min-height:34px;font-size:13px}
+</style>
 <div id="modal"><div id="mcard" class="sheet"></div></div>
 
 <script type="module" src="./game.js"></script>

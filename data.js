@@ -143,6 +143,7 @@ export const ITEMS = [
   { id: 'f.polaroid', cat: 'frame', name: '拍立得', price: 220, lvl: 2, desc: '白边宽底，顶上贴一条和纸胶带。' },
   { id: 'f.film', cat: 'frame', name: '胶片齿孔', price: 280, lvl: 4, desc: '黑色胶片底，两边一排齿孔。' },
   { id: 'f.stamp', cat: 'frame', name: '邮票齿边', price: 320, lvl: 6, desc: '一圈邮票齿孔，左上角印着面值。' },
+  { id: 'f.s1', cat: 'frame', name: '湖光邮戳', price: 0, season: 's1', desc: 'S1 赛季限定：红蓝航空信封边，角上盖一枚温德米尔邮戳。赛季之路第 4 档领取。' },
   { id: 'b.oat', cat: 'board', name: '燕麦纸', price: 0, desc: '暖白燕麦纸印的棋盘。' },
   { id: 'b.blossom', cat: 'board', name: '樱花纸', price: 220, lvl: 2, desc: '带一点粉的春天纸。' },
   { id: 'b.cyan', cat: 'board', name: '蓝晒纸', price: 260, lvl: 3, desc: '像蓝晒照片一样的冷蓝棋盘。' },

@@ -48,7 +48,12 @@ export const CARDS = [
   ['c79', 'k41', '坡上的羊群', 'valley', 1], ['c80', 'k42', '枯树下的小路', 'valley', 2], ['c81', 'k43', '山谷里的水库', 'valley', 1], ['c82', 'k44', '塔桥上的人流', 'london', 0],
   ['c83', 'k45', '碎片大厦与游船', 'london', 1], ['c84', 'k46', '白天的伦敦眼', 'london', 0], ['c85', 'k47', '威斯敏斯特桥', 'london', 0], ['c86', 'k48', '大本钟下的街口', 'london', 0],
   ['c87', 'k49', '入夜的伦敦眼', 'london', 2],
-].map(([id, photo, name, region, r]) => ({ id, photo, name, region, r }));
+  // ---- S1 · 湖光来信 (season cards: only in the season pack and on the season road) ----
+  ['c88', 's1_01', '湖面碎银', 'lakes', 0, 's1'], ['c89', 's1_02', '白帆擦过船舷', 'lakes', 2, 's1'], ['c90', 's1_03', '远山落进湖心', 'lakes', 1, 's1'], ['c91', 's1_04', '船头的铁锚', 'lakes', 3, 's1'],
+  ['c92', 's1_05', '驾驶舱里的温德米尔', 'lakes', 1, 's1'], ['c93', 's1_06', '木头渡轮靠岸', 'lakes', 1, 's1'], ['c94', 's1_07', '栈桥边的绿色小艇', 'lakes', 2, 's1'], ['c95', 's1_08', '蒸汽机车进站', 'lakes', 3, 's1'],
+  ['c96', 's1_09', '车厢里的格子光', 'lakes', 2, 's1'], ['c97', 's1_10', '芦苇边的小湖', 'valley', 0, 's1'], ['c98', 's1_11', '湖边的老橡树', 'valley', 1, 's1'], ['c99', 's1_12', '一串皮划艇', 'lakes', 0, 's1'],
+  ['c100', 's1_13', '鲍内斯码头', 'lakes', 1, 's1'], ['c101', 's1_14', '木兰压过石墙', 'town', 2, 's1'], ['c102', 's1_15', '湖心的小艇', 'lakes', 0, 's1'], ['c103', 's1_16', '舷窗里的春林', 'lakes', 0, 's1'],
+].map(([id, photo, name, region, r, season = null]) => ({ id, photo, name, region, r, season }));
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 export const STARTER_CARDS = ['c01', 'c02', 'c04', 'c13', 'c19', 'c23', 'c25', 'c28', 'c35', 'c36', 'c37', 'c03', 'c09', 'c15'];
 // the original album on the 22 property squares, used for squares no player fills
@@ -62,13 +67,21 @@ export const skillText = (card, st = 1) => REGIONS[card.region].desc(skillValue(
 export const PACKS = {
   basic: { name: '旅行明信片包', price: 150, n: 5, odds: [0.7, 0.24, 0.05, 0.01], floor: 1, color: '#b8402f', desc: '5 张，至少 1 张稀有。' },
   premium: { name: '典藏相册包', price: 400, n: 5, odds: [0.4, 0.42, 0.14, 0.04], floor: 2, color: '#2f4a78', desc: '5 张，至少 1 张史诗。' },
+  s1: { name: '湖光来信', price: 300, n: 5, odds: [0.45, 0.38, 0.14, 0.03], floor: 1, color: '#2f5f8a', season: 's1', seasonMin: 2, desc: '5 张，至少 2 张赛季卡、1 张稀有；连开 10 包必出赛季传说。' },
 };
-export function rollPack(kind, rnd = Math.random) {   // -> card ids
+// pity: true forces one season legend into this pack
+export function rollPack(kind, rnd = Math.random, pity = false) {   // -> card ids
   const P = PACKS[kind], out = [];
   const pickR = () => { let x = rnd(), r = 0; for (; r < 3; r++) { if (x < P.odds[r]) break; x -= P.odds[r]; } return r; };
   for (let k = 0; k < P.n; k++) out.push(pickR());
   if (Math.max(...out) < P.floor) out[Math.floor(rnd() * P.n)] = P.floor;
-  return out.map((r) => { const pool = CARDS.filter((c) => c.r === r); return pool[Math.floor(rnd() * pool.length)].id; });
+  const fromSeason = out.map((_, k) => !!P.season && (k < P.seasonMin || rnd() < 0.45));
+  if (pity && P.season) { out[0] = 3; fromSeason[0] = true; }
+  return out.map((r, k) => {
+    let pool = CARDS.filter((c) => c.r === r && (fromSeason[k] ? c.season === P.season : !c.season));
+    if (!pool.length) pool = CARDS.filter((c) => c.r === r && !c.season);
+    return pool[Math.floor(rnd() * pool.length)].id;
+  });
 }
 // the squares each player fills: interleaved over the board so everyone gets cheap and dear ones
 export function allot(n) {
@@ -90,6 +103,6 @@ export function autoPlace(deck, mySlots) {   // -> { slot: cardId }; dearest slo
   const out = {}; slots.forEach((s, k) => { if (cards[k]) out[s] = cards[k]; }); return out;
 }
 export function aiDeck(rnd = Math.random) {   // computer players: a fair random hand, mostly common and rare
-  const deck = []; while (deck.length < DECK_SIZE) { const r = rnd() < 0.55 ? 0 : rnd() < 0.85 ? 1 : 2, pool = CARDS.filter((c) => c.r === r), id = pool[Math.floor(rnd() * pool.length)].id; if (!deck.includes(id)) deck.push(id); }
+  const deck = []; while (deck.length < DECK_SIZE) { const r = rnd() < 0.55 ? 0 : rnd() < 0.85 ? 1 : 2, pool = CARDS.filter((c) => c.r === r && !c.season), id = pool[Math.floor(rnd() * pool.length)].id; if (!deck.includes(id)) deck.push(id); }
   return deck;
 }
