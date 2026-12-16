@@ -11,6 +11,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const FAST = /fast/.test(location.search);
 const wait = (ms) => new Promise((r) => setTimeout(r, FAST ? 0 : ms));
 const photoSrc = (id) => `photos/${id}.jpg`;
+// a photo that fails (a slow host, a cache still filling) is tried once more; one that still fails is drawn blank
+async function loadPhoto(id) {
+  for (let k = 0; k < 2; k++) { const im = new Image(); im.src = photoSrc(id) + (k ? `?r=${Date.now()}` : ''); try { await im.decode(); return im; } catch {} }
+  console.warn('photo missing', id); return null;
+}
 const PHOTO_IDS = [...new Set(TILES.map((t) => t.photo))];
 const AI_NAMES = ['电脑 · 阿青', '电脑 · 小金', '电脑 · 紫苏'];
 const STARTER_ART = ['camera', 'bus', 'dog', 'cup'];
@@ -27,7 +32,7 @@ const tcard = (i) => { const c = curCards()?.[i]; return c && CARD[c.c] ? c : nu
 const tname = (i) => { const c = tcard(i); return c ? CARD[c.c].name : TILES[i].name; };
 const tph = (i) => { const c = tcard(i); return c ? photoSrc(CARD[c.c].photo) : photoSrc(TILES[i].photo); };
 async function ensurePhotos(ids) {
-  await Promise.all(ids.filter((id) => !photos[id]).map(async (id) => { const im = new Image(); im.src = photoSrc(id); await im.decode().catch(() => {}); photos[id] = im; }));
+  await Promise.all(ids.filter((id) => !photos[id]).map(async (id) => { photos[id] = await loadPhoto(id); }));
 }
 async function showCards(S) {   // print the players' cards onto the map
   if (!S.cards) return;
@@ -43,7 +48,7 @@ async function showCards(S) {   // print the players' cards onto the map
   prog(0.02, '读存档和照片');
   const saveP = openSave();
   await Promise.race([document.fonts.load('700 20px "Noto Serif SC"', '旅拍大富翁冲印卡暗房0123'), wait(2500)]).catch(() => {});
-  await Promise.all(PHOTO_IDS.map(async (id) => { const im = new Image(); im.src = photoSrc(id); await im.decode().catch(() => {}); photos[id] = im; }));
+  await Promise.all(PHOTO_IDS.map(async (id) => { photos[id] = await loadPhoto(id); }));
   let guess = {}; try { guess = JSON.parse(localStorage.getItem('paper-monopoly-profile-v2') || '{}').equip || {}; } catch {}
   try {
     const { buildWorld } = await import('./world.js');

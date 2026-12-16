@@ -40,6 +40,7 @@ const DEG = Math.PI / 180;
 // ---- small helpers -----------------------------------------------------------------------------------------------
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 function drawCover(g, img, x0, y0, x1, y1) {        // an image into a y-up box, cover-fit
+  if (!img || !img.complete || !img.naturalWidth) { g.fillRect(x0, y0, x1 - x0, y1 - y0); return; }   // photo missing: a plain print
   const w = x1 - x0, h = y1 - y0, iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(w / iw, h / ih);
   const sw = w / k, sh = h / k, sx = (iw - sw) / 2, sy = (ih - sh) / 2;
   g.save(); g.translate(x0, y1); g.scale(1, -1); g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); g.restore();

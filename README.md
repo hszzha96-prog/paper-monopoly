@@ -4,7 +4,7 @@
 
 - 当前版本：**v3.1**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
 - 在 Claude 里玩（账户存档 + 联机房间）：https://claude.ai/artifact/XrtrXS1H4XUei2ByqFEPSA
-- 不用登录直接玩：开启 GitHub Pages 后的网址 `https://<用户名>.github.io/<仓库名>/`
+- 不用登录直接玩：https://hszzha96-prog.github.io/paper-monopoly/
 
 ## 怎么玩
 1. 大厅点「一键配置并开局」，马上和两位电脑开打；或者「开个对战房间」自己排座位，开局前布阵。
