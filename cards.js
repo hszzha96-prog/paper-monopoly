@@ -16,7 +16,9 @@ export const REGIONS = {
   town: { name: '春日小镇', color: '#c9788a', skill: '花期市集', v: [60, 90, 130, 200], desc: (v) => `马上从银行收 ¥${v}。` },
   coast: { name: '白崖海岸', color: '#4f8f96', skill: '海风', v: [0, 30, 60, 100], desc: (v) => `被海风吹到前方最近的交通线${v ? `，并收 ¥${v}` : ''}。` },
   liverpool: { name: '利物浦码头', color: '#b0553a', skill: '码头收租', v: [1.5, 2, 2.5, 3], desc: (v) => `下一次别人付你租金时，按 ${v} 倍付。` },
-  lakes: { name: '湖区', color: '#5d7f9a', skill: '蒸汽小火车', v: [0, 30, 60, 100], desc: (v) => `开到前方第一块没人买的地产${v ? `，并收 ¥${v}` : ''}。` },
+  lakes: { name: '湖区', color: '#5d7f9a', skill: '蒸汽小火车', v: [0, 30, 60, 100], desc: (v) => `开到前方第一块没人买的地产${v ? `，并收 ¥${v}` : ''}。`,
+    // in an S1 season match the lakes skill charters the steam train round the lake
+    s1: { skill: '包车', desc: (v) => `环湖小火车马上开到你面前，载你和沿途的人开到下一站，这一趟车票 50 归你${v ? `，另收 ${v}` : ''}。` } },
   valley: { name: '山谷小径', color: '#7d6aa0', skill: '露营', v: [0.5, 0.3, 0, 0], desc: (v) => (v ? `下一次你付租金时只付 ${Math.round(v * 100)}%。` : '下一次你付租金时免付。') },
   chongqing: { name: '山城轨道', color: '#d3a03a', skill: '轻轨穿楼', v: [1, 1, 2, 2], desc: (v) => `在你集齐的整组上免费盖 ${v} 栋房；没有整组就收 ¥100。` },
   jialing: { name: '嘉陵江岸', color: '#3f7d66', skill: '火锅局', v: [20, 30, 50, 80], desc: (v) => `其他玩家每人付你 ¥${v}。` },
@@ -62,7 +64,8 @@ export const PROP_SLOTS = Object.keys(DEFAULT_ON).map(Number);
 export const DECK_SIZE = 8;
 export const stars = (count) => (count >= 4 ? 3 : count >= 2 ? 2 : 1);
 export const skillValue = (card, st = 1) => { const R = REGIONS[card.region], v = R.v[card.r]; return card.region === 'road' ? v + (st >= 3 ? 1 : 0) : card.region === 'liverpool' || card.region === 'valley' || card.region === 'chongqing' ? v : Math.round(v * (1 + 0.25 * (st - 1))); };
-export const skillText = (card, st = 1) => REGIONS[card.region].desc(skillValue(card, st));
+export const skillOf = (card, mode = null) => { const R = REGIONS[card.region]; return mode && R[mode] ? { ...R, ...R[mode] } : R; };
+export const skillText = (card, st = 1, mode = null) => skillOf(card, mode).desc(skillValue(card, st));
 
 export const PACKS = {
   basic: { name: '旅行明信片包', price: 150, n: 5, odds: [0.7, 0.24, 0.05, 0.01], floor: 1, color: '#b8402f', desc: '5 张，至少 1 张稀有。' },

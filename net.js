@@ -23,6 +23,7 @@ export function packState(S) {
     h: S.players.map((p) => (p.hand || []).map((h) => cnum(h.c) + h.st + (h.u ? 1 : 0)).join('')),
     bf: S.players.map((p) => [p.buff?.move || 0, p.buff?.rin || 1, p.buff?.rout || 1, p.buff?.again || 0, p.skillTurn ?? -1]),
     sk: S.skill || null,
+    md: S.mode || null, tr: S.train ? [S.train.pos, S.train.runs] : null, lk: S.lake || null,
   };
 }
 export function unpackState(pk, seats) {
@@ -41,5 +42,7 @@ export function unpackState(pk, seats) {
   PROP_SLOTS.forEach((i, j) => { const c = cid(cd.slice(j * 4, j * 4 + 3)); if (c) cards[i] = { c, by: Math.max(-1, Math.min(3, num(cd[j * 4 + 3]) - 1)) }; });
   const sk = pk.sk && typeof pk.sk === 'object' && cid(String(pk.sk.c).slice(1)) ? { n: num(pk.sk.n), pi: num(pk.sk.pi), c: String(pk.sk.c), st: num(pk.sk.st, 1) } : null;
   return { turn: num(pk.t), cur: num(pk.c), over: !!pk.o, byTally: !!pk.x, ranks: Array.isArray(pk.r) ? pk.r.map((x) => num(x)) : [], dice: Array.isArray(pk.d) ? pk.d.map((x) => num(x)) : [3, 4, 0],
-    bankHouses: num(pk.b?.[0], 32), bankHotels: num(pk.b?.[1], 12), players, own, cards, skill: sk, msg: Array.isArray(pk.m) ? pk.m : [], log: Array.isArray(pk.l) ? pk.l : [], card: pk.k && typeof pk.k === 'object' ? pk.k : null };
+    bankHouses: num(pk.b?.[0], 32), bankHotels: num(pk.b?.[1], 12), players, own, cards, skill: sk,
+    mode: pk.md === 's1' ? 's1' : null, train: Array.isArray(pk.tr) ? { pos: num(pk.tr[0], 5) % 40, runs: num(pk.tr[1]) } : null,
+    lake: ['whistle', 'drop', 'sail', 'mist'].includes(pk.lk) ? pk.lk : null, msg: Array.isArray(pk.m) ? pk.m : [], log: Array.isArray(pk.l) ? pk.l : [], card: pk.k && typeof pk.k === 'object' ? pk.k : null };
 }

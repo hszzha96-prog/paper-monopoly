@@ -3,8 +3,10 @@ import { TILES, GROUPS, CHANCE, CHEST, ITEMS, CATS, item, ROAD, xpNeed, MAX_LV, 
 import { Game, newState, PROPS, groupTiles } from './engine.js';
 import { openSave } from './profile.js';
 import { openRoom, myPeer, newCode, packState, unpackState } from './net.js';
-import { CARD, RARITY, REGIONS, PROP_SLOTS, DECK_SIZE, allot, autoDeck, autoPlace, aiDeck, stars, skillText } from './cards.js';
+import { CARD, RARITY, REGIONS, PROP_SLOTS, DECK_SIZE, allot, autoDeck, autoPlace, aiDeck, stars, skillText, skillOf } from './cards.js';
 import { initCardsUI, cardHTML, cardBig, albumSheet, packsHTML, packClick, deckSheet, thumb, packFace, openPack, seasonAlbumHTML } from './cardsui.js';
+import { seasonById } from './seasons.js';
+import { LAKE_FACE_NAME } from './engine.js';
 import { currentSeason, seasonCards, isLive, isRerun, window as seaWindow, daysLeft, seasonStamps, rewardText, PITY, SEASON_DAYS, RERUN_AFTER } from './seasons.js';
 
 const $ = (s) => document.querySelector(s);
@@ -30,8 +32,12 @@ const photos = {};
 // names and photos of the squares in the match on screen (players' cards replace the album's)
 const curCards = () => R?.game?.S?.cards || null;
 const tcard = (i) => { const c = curCards()?.[i]; return c && CARD[c.c] ? c : null; };
-const tname = (i) => { const c = tcard(i); return c ? CARD[c.c].name : TILES[i].name; };
-const tph = (i) => { const c = tcard(i); return c ? photoSrc(CARD[c.c].photo) : photoSrc(TILES[i].photo); };
+// the season match in play, if any: its board, stations and currency
+const curMode = () => { const m = R?.game?.S?.mode; return m ? seasonById(m)?.mode || null : null; };
+const station = (i) => curMode()?.stations?.[i] || null;
+const tname = (i) => { const st = station(i); if (st) return st[1]; const c = tcard(i); return c ? CARD[c.c].name : TILES[i].name; };
+const tph = (i) => { const st = station(i); if (st) return photoSrc(st[0]); const c = tcard(i); return c ? photoSrc(CARD[c.c].photo) : photoSrc(TILES[i].photo); };
+const money = (s) => { const m = curMode(); return m ? String(s).replace(/¥/g, m.cur) : s; };
 async function ensurePhotos(ids) {
   await Promise.all(ids.filter((id) => !photos[id]).map(async (id) => { photos[id] = await loadPhoto(id); }));
 }
@@ -40,7 +46,13 @@ async function showCards(S) {   // print the players' cards onto the map
   const used = S.cards.filter(Boolean).map((c) => CARD[c.c]?.photo).filter(Boolean);
   await ensurePhotos(used);
   const list = S.cards.map((c) => (c && CARD[c.c] && c.by >= 0 ? { photo: CARD[c.c].photo, name: CARD[c.c].name, gem: RARITY[CARD[c.c].r].color, label: RARITY[CARD[c.c].r].k, by: S.players[c.by]?.color } : null));
-  await W.setBoard(list);
+  const M = S.mode ? seasonById(S.mode)?.mode : null;
+  if (M) {   // the season board: its paper, its card frame, its stations
+    await ensurePhotos(Object.values(M.stations).map((x) => x[0]));
+    for (const [i, [ph, nm]] of Object.entries(M.stations)) list[+i] = { photo: ph, name: nm };
+    W.restyleBoard(M.theme);
+  }
+  await W.setBoard(list, M ? M.frame : SAVE.p.equip.frame);
 }
 
 // ---- boot: photos, fonts, the save, the world -------------------------------------------------------------------------
@@ -77,22 +89,26 @@ function toast(text, ms = 2600) { const t = $('#toast'); t.textContent = text; t
 function rich(el, parts, players) {
   el.textContent = '';
   for (const x of parts || []) {
-    if (typeof x === 'string') el.append(x);
+    if (typeof x === 'string') el.append(money(x));
     else if (x && typeof x === 'object' && 'p' in x) { const s = document.createElement('b'); const p = players?.[x.p]; s.textContent = p ? p.name : '?'; if (p) s.style.color = p.color; el.append(s); }
     else if (x && typeof x === 'object' && 't' in x) el.append(`「${TILES[+x.t] ? tname(+x.t) : '?'}」`);
-    else if (x && typeof x === 'object' && 'em' in x) { const e = document.createElement('em'); e.textContent = String(x.em); el.append(e); }
+    else if (x && typeof x === 'object' && 'em' in x) { const e = document.createElement('em'); e.textContent = money(String(x.em)); el.append(e); }
   }
   return el;
 }
 
 // ---- modal + dock helpers ------------------------------------------------------------------------------------------
 let busyModal = false, closable = null;
-function modal(html, size = '') { $('#mcard').className = 'sheet' + (size ? ' ' + size : ''); $('#mcard').innerHTML = html; $('#modal').classList.add('show'); busyModal = true; closable = null; $('#mcard').onclick = null; }
+function modal(html, size = '') { $('#mcard').className = 'sheet' + (size ? ' ' + size : ''); $('#mcard').innerHTML = money(html); $('#modal').classList.add('show'); busyModal = true; closable = null; $('#mcard').onclick = null; }
 function closeModal() { $('#modal').classList.remove('show'); busyModal = false; closable = null; $('#mcard').onclick = null; }
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && closable) { const f = closable; closeModal(); f(); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && closable) { const f = closable; closeModal(); f(); } });
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-function showDice(a, b, anim = true) { document.querySelectorAll('.die').forEach((d, k) => { const v = k ? b : a; d.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v]?.includes(i) ? 'v' : ''}"></i>`).join(''); if (anim) { d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll'); } }); }
+const LAKE_ICON = { whistle: '🚂', drop: '💧', sail: '⛵', mist: '🌫️' };
+function showDice(a, b, anim = true, face = undefined) {
+  const lk = $('#dlake');
+  if (face !== undefined) { lk.classList.toggle('hide', !face); if (face) { lk.innerHTML = `<b>${LAKE_ICON[face]}</b><small>${LAKE_FACE_NAME[face]}</small>`; lk.dataset.f = face; if (anim) { lk.classList.remove('roll'); void lk.offsetWidth; lk.classList.add('roll'); } } }
+  document.querySelectorAll('.die:not(.lake)').forEach((d, k) => { const v = k ? b : a; d.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v]?.includes(i) ? 'v' : ''}"></i>`).join(''); if (anim) { d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll'); } }); }
 showDice(3, 4, false);
 function acts(list) { $('#acts').innerHTML = ''; for (const a of list) { const b = document.createElement('button'); b.textContent = a.label; if (a.cls) b.className = a.cls; if (a.dis) b.disabled = true; b.onclick = a.fn; $('#acts').append(b); } }
 
@@ -101,7 +117,7 @@ function acts(list) { $('#acts').innerHTML = ''; for (const a of list) { const b
 // =====================================================================================================================
 function showLobby() {
   document.body.classList.remove('inmatch'); $('#roomv').classList.add('hide'); $('#lobby').classList.remove('hide'); closeModal();
-  W.lobby(true); renderMe(); lobbyPresence(); W.setBoard([]);
+  W.lobby(true); renderMe(); lobbyPresence(); W.setBoard([], SAVE.p.equip.frame); W.restyleBoard(SAVE.p.equip.board || 'b.oat');
 }
 function renderMe() {
   const p = SAVE.p;
@@ -171,7 +187,7 @@ const seatColor = (i) => SEAT_COLORS[i];
 function freeArt(except = []) { const used = new Set(R.seats.filter((s) => s && s.k !== 'off' && s.k !== 'open').map((s) => s.art).concat(except)); return STARTER_ART.find((a) => !used.has(a)) || 'cup'; }
 async function openHostRoom() {
   const me = { k: 'me', nm: SAVE.p.name, art: item(SAVE.p.equip.token)?.art || 'camera', lv: SAVE.p.level };
-  R = { code: newCode(), host: true, seats: [me, null, null, null], named: null, started: false, lastAct: {}, asks: new Map(), askN: 0, pubT: 0, noSkill: false };
+  R = { code: newCode(), host: true, seats: [me, null, null, null], named: null, started: false, lastAct: {}, asks: new Map(), askN: 0, pubT: 0, noSkill: false, mode: null };
   R.seats[1] = { k: 'ai', nm: AI_NAMES[0], art: freeArt() };
   R.seats[2] = { k: 'ai', nm: AI_NAMES[1], art: freeArt() };
   R.seats[3] = { k: ROOM ? 'open' : 'off' };
@@ -192,7 +208,7 @@ function publishHost() {
   if (now - R.pubT < 100) { clearTimeout(R.pubTimer); R.pubTimer = setTimeout(publishHost, 110); return; }
   R.pubT = now;
   const al = R.phase === 'deck' ? PROP_SLOTS.map((k) => (R.allot[k] == null ? 0 : R.allot[k] + 1)).join('') : null;
-  const pres0 = { role: 'host', code: R.code, nm: SAVE.p.name, st: R.started ? 1 : R.phase === 'deck' ? 2 : 0, al, ns: R.noSkill ? 1 : 0, seats: seatsPublic(), g: R.game ? packState(R.game.S) : null, ask: [...R.asks.entries()].map(([id, a]) => ({ id, pi: a.pi, req: a.req })) };
+  const pres0 = { role: 'host', code: R.code, nm: SAVE.p.name, st: R.started ? 1 : R.phase === 'deck' ? 2 : 0, al, ns: R.noSkill ? 1 : 0, md: R.mode || null, seats: seatsPublic(), g: R.game ? packState(R.game.S) : null, ask: [...R.asks.entries()].map(([id, a]) => ({ id, pi: a.pi, req: a.req })) };
   const pres = pres0, key = JSON.stringify(pres);
   if (key === R.lastPub) return; R.lastPub = key;
   R.named.presence(pres).catch(() => { if (pres.g) { pres.g.l = pres.g.l.slice(0, 1); R.named.presence(pres).catch(() => {}); } });
@@ -252,7 +268,9 @@ function dropRemote(pi) {
   publishHost();
 }
 const TOKEN_ARTS = new Set(ITEMS.filter((x) => x.cat === 'token').map((x) => x.art));
+const roomMode = () => (R?.host ? R.mode : R?.hostMode) || null;
 const skillsOff = () => (R?.host ? !!R.noSkill : !!R?.hostNoSkill);
+const seaOpen = () => { const S = currentSeason(); return !!S.mode && isLive(S); };
 function renderRoom() {
   if (!R) return;
   const host = R.host, pub = host ? seatsPublic() : (R.hostSeats || []), me = host ? 0 : pub.findIndex((s) => s.peer && s.peer === myPeer(ROOM));
@@ -274,8 +292,9 @@ function renderRoom() {
   $('#roomc').innerHTML = `<div class="hd"><div><h2 style="font-size:28px;font-weight:900">对战房间</h2><p class="note">${host ? (R.named ? `朋友打开这个页面（用右上角「分享」发给他），在大厅的联机房间里就能看到你的房间，或者输入房间号。` : '联机暂时不可用：可以请电脑或本机朋友入座。') : '等房主开局。'}</p></div>${R.named ? `<span class="rcode">${esc(R.code)}</span>` : ''}</div>
     <div class="seats">${pub.map(seatCard).join('')}</div>
     ${host || me >= 0 ? `<p class="note">我的棋子：</p><div class="tpick">${ownedTokens.map((x) => `<button data-art="${x.art}" class="${x.art === myArt ? 'on' : ''}" title="${esc(x.name)}"><img alt="${esc(x.name)}" src="${W.preview('token', x.art)}"></button>`).join('')}</div>` : ''}
+    <p class="note">棋盘：<b style="color:${roomMode() ? '#2f5f8a' : 'var(--ink)'}">${roomMode() ? `赛季 ${roomMode().toUpperCase()} · ${esc(seasonById(roomMode())?.mode?.name || '')}` : '经典'}</b>${roomMode() ? ' · 湖光值、湖光骰、环湖小火车，邮戳 ×1.5' : ''}</p>
     <p class="note">技能卡：<b style="color:${skillsOff() ? 'var(--red)' : 'var(--teal)'}">${skillsOff() ? '本局禁用' : '开启'}</b>${skillsOff() ? ' · 牌只摆进地图当地产，对局里没有手牌' : ' · 每人 8 张，掷骰前打出'}</p>
-    <div class="mrow"><button id="rLeave">${host ? '关掉房间' : '离开'}</button>${host ? `<button id="rSkill" class="${R.noSkill ? 'alt' : ''}">${R.noSkill ? '恢复技能' : '一键禁用技能'}</button><button class="go" id="rStart" ${active < 2 ? 'disabled' : ''}>开局（${active} 人）</button>` : ''}</div>`;
+    <div class="mrow"><button id="rLeave">${host ? '关掉房间' : '离开'}</button>${host && seaOpen() ? `<button id="rMode" class="${R.mode ? 'seago' : ''}">${R.mode ? '换回经典棋盘' : `赛季玩法：${esc(currentSeason().mode.name)}`}</button>` : ''}${host ? `<button id="rSkill" class="${R.noSkill ? 'alt' : ''}">${R.noSkill ? '恢复技能' : '一键禁用技能'}</button><button class="go" id="rStart" ${active < 2 ? 'disabled' : ''}>开局（${active} 人）</button>` : ''}</div>`;
   $('#roomc').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.seat) { const i = +b.dataset.seat, k = b.dataset.k; R.seats[i] = k === 'ai' ? { k, nm: AI_NAMES[i - 1], art: freeArt() } : k === 'local' ? { k, nm: `本机玩家 ${i + 1}`, art: freeArt() } : { k }; renderRoom(); publishHost(); }
@@ -288,6 +307,7 @@ function renderRoom() {
     }
   };
   $('#rLeave').onclick = () => leaveRoom();
+  $('#rMode')?.addEventListener('click', () => { R.mode = R.mode ? null : currentSeason().id; toast(R.mode ? `这局用赛季棋盘：${currentSeason().mode.name}` : '换回经典棋盘'); renderRoom(); publishHost(); });
   if (host) { $('#rStart').onclick = () => hostStart(); $('#rSkill').onclick = () => { R.noSkill = !R.noSkill; toast(R.noSkill ? '本局禁用技能：卡只摆进地图' : '技能已恢复'); renderRoom(); publishHost(); }; }
 }
 async function leaveRoom() {
@@ -321,6 +341,7 @@ function guestSync() {
   R.lastHostSeen = performance.now();
   const pr = h.presence;
   if (pr === R.lastHostPres) return; R.lastHostPres = pr;
+  if ((pr.md || null) !== (R.hostMode || null)) { R.hostMode = pr.md || null; }
   if (!!pr.ns !== !!R.hostNoSkill) { R.hostNoSkill = !!pr.ns; if (R.deckOpen) R.deckUI?.redraw(); }
   R.hostSeats = Array.isArray(pr.seats) ? pr.seats.slice(0, 4).map((s) => ({ k: String(s?.k || 'off'), nm: String(s?.nm || '').slice(0, 12), art: TOKEN_ARTS.has(s?.art) ? s.art : 'camera', lv: +s?.lv || 0, peer: typeof s?.peer === 'string' ? s.peer : null })) : [];
   if (pr.st === 2 && !R.game) {   // 布阵
@@ -380,13 +401,15 @@ function startGuestMatch(G) {
   showCards(G.S);
   $('#roomv').classList.add('hide'); document.body.classList.add('inmatch'); W.lobby(false); W.resetBoard();
   G.S.players.forEach((p, i) => W.addToken(i, p.art, p.color));
+  if (G.S.train) { W.addTrain(G.S.train.pos); seasonRules(G.S, false); }
   $('#bEnd').classList.add('hide');
 }
 function endGuestMatch() { document.body.classList.remove('inmatch'); $('#bEnd').classList.remove('hide'); }
 function reconcile(G) {   // make the world show the state (guests and restored matches)
   const S = G.S;
   if (!R.mirror) {
-    R.mirror = { pos: S.players.map((p) => p.pos), own: S.own.map((o) => ({ ...o })), out: S.players.map((p) => p.out), dice: S.dice[2], card: S.card?.n || 0 };
+    R.mirror = { pos: S.players.map((p) => p.pos), own: S.own.map((o) => ({ ...o })), out: S.players.map((p) => p.out), dice: S.dice[2], card: S.card?.n || 0, train: S.train?.pos ?? null, runs: S.train?.runs || 0 };
+    if (S.train) W.placeTrain(S.train.pos);
     S.players.forEach((p, i) => { W.placeToken(i, p.pos); if (p.out) W.outToken(i); });
     S.own.forEach((o, i) => { if (o.o >= 0) W.setOwner(i, S.players[o.o]?.color, false); if (o.h) W.setHouses(i, o.h); if (o.m) W.setMortgaged(i, true); });
   } else {
@@ -402,7 +425,12 @@ function reconcile(G) {   // make the world show the state (guests and restored 
       if (o.m !== m.m) W.setMortgaged(i, o.m);
       M.own[i] = { ...o };
     });
-    if (S.dice[2] !== M.dice) { M.dice = S.dice[2]; showDice(S.dice[0], S.dice[1]); }
+    if (S.dice[2] !== M.dice) { M.dice = S.dice[2]; showDice(S.dice[0], S.dice[1], true, S.mode ? S.lake : null); }
+    if (S.train && (S.train.pos !== M.train || S.train.runs !== M.runs)) {
+      const d = (S.train.pos - M.train + 40) % 40, path = []; for (let k = 1; k <= d; k++) path.push((M.train + k) % 40);
+      if (d > 0 && d <= 20) W.moveTrain(path); else W.placeTrain(S.train.pos);
+      M.train = S.train.pos; M.runs = S.train.runs;
+    }
   }
   W.follow(S.cur);
 }
@@ -436,22 +464,22 @@ function hostStart() {
       const okPl = {}; for (const [k, id] of Object.entries(pl || {})) if (R.allot[k] === pi && d.includes(id)) okPl[k] = id;
       const gone = s.k === 'remote' && !R.named?.peers().some((q) => q.peer === s.peer);
       return { name: s.nm, art: s.art, color: s.color, kind: s.k === 'me' || s.k === 'local' ? 'local' : gone ? 'ai' : s.k, peer: s.peer || null, me: s.k === 'me', deck: d, stars: sts, place: okPl, noSkill: !!R.noSkill };
-    }));
+    }), { mode: R.mode || null });
     R.phase = null; R.started = true; R.matchSeats = seats.map((s) => ({ nm: s.nm, art: s.art, color: s.color, k: s.k }));
     startHostMatch(S, { online: seats.some((s) => s.k === 'remote') });
   }
 }
 // the lobby's one button: me and two computers, decks picked and pinned automatically, straight into the match
-function quickStart() {
+function quickStart(mode = null) {
   const me = { k: 'me', nm: SAVE.p.name, art: item(SAVE.p.equip.token)?.art || 'camera', lv: SAVE.p.level };
   R = { code: null, host: true, seats: [me, null, null, { k: 'off' }], named: null, started: false, lastAct: {}, asks: new Map(), askN: 0, pubT: 0 };
   R.seats[1] = { k: 'ai', nm: AI_NAMES[0], art: freeArt() }; R.seats[2] = { k: 'ai', nm: AI_NAMES[1], art: freeArt() };
   const seats = R.seats.map((s, i) => (s && s.k !== 'off' ? { ...s, color: seatColor(i) } : null)).filter(Boolean), al = allot(seats.length);
   const mine = (pi) => Object.keys(al).map(Number).filter((k) => al[k] === pi);
   const deck = autoDeck(SAVE.p.cards); SAVE.setDeck(deck);
-  const S = newState(seats.map((s, pi) => { const d = pi ? aiDeck() : deck; return { name: s.nm, art: s.art, color: s.color, kind: pi ? 'ai' : 'local', me: !pi, deck: d, stars: pi ? {} : Object.fromEntries(d.map((id) => [id, SAVE.stars(id)])), place: autoPlace(d, mine(pi)) }; }));
+  const S = newState(seats.map((s, pi) => { const d = pi ? aiDeck() : deck; return { name: s.nm, art: s.art, color: s.color, kind: pi ? 'ai' : 'local', me: !pi, deck: d, stars: pi ? {} : Object.fromEntries(d.map((id) => [id, SAVE.stars(id)])), place: autoPlace(d, mine(pi)) }; }), { mode });
   R.started = true; R.matchSeats = seats.map((s) => ({ nm: s.nm, art: s.art, color: s.color, k: s.k }));
-  $('#lobby').classList.add('hide'); toast('牌组配好了，正在把你的卡冲印到地图上…');
+  $('#lobby').classList.add('hide'); toast(mode ? '换上赛季棋盘，小火车进站中…' : '牌组配好了，正在把你的卡冲印到地图上…');
   startHostMatch(S, { online: false });
 }
 function resumeMatch() {
@@ -464,12 +492,13 @@ function startHostMatch(S, { online, restore = false }) {
   $('#bEnd').classList.remove('hide');
   W.lobby(false); W.resetBoard();
   S.players.forEach((p, i) => W.addToken(i, p.art, p.color));
+  if (S.train) W.addTrain(S.train.pos);
   const io = hostIO();
   const G = new Game(S, io); R.game = G; R.online = online; R.skillSeen = S.skill?.n || 0;
   if (restore) { R.mirror = null; reconcile(G); G.note('继续上一局。'); }
   renderMatch(G); publishHost();
   if (!online) SAVE.saveMatch({ S, seats: R.matchSeats, at: Date.now() });
-  showCards(S).then(() => { if (R?.game === G) G.run().catch((e) => { console.error(e); toast('对局出错了：' + e.message, 5000); }); });
+  showCards(S).then(() => (S.mode && !restore ? seasonRules(S, true) : null)).then(() => { if (R?.game === G) G.run().catch((e) => { console.error(e); toast('对局出错了：' + e.message, 5000); }); });
 }
 function hostIO() {
   return {
@@ -487,7 +516,9 @@ function hostIO() {
         case 'houses': W.setHouses(a[0], a[1]); break;
         case 'mort': W.setMortgaged(a[0], a[1]); break;
         case 'follow': W.follow(a[0]); break;
-        case 'dice': showDice(a[0], a[1]); break;
+        case 'dice': showDice(a[0], a[1], true, a[2] ?? null); break;
+        case 'train': return FAST ? W.placeTrain(a[0][a[0].length - 1]) : W.moveTrain(a[0]);
+        case 'trainjump': W.placeTrain(a[0]); return wait(FAST ? 0 : 500);
         case 'out': W.outToken(a[0]); break;
       }
       return Promise.resolve();
@@ -512,10 +543,11 @@ function renderMatch(G) {
   const S = G.S;
   if (S.skill && S.skill.n !== R.skillSeen) { R.skillSeen = S.skill.n; skillFx(S.skill, S.players[S.skill.pi]); }
   renderHand(G);
+  $('#bRules')?.classList.toggle('hide', !S.mode); document.body.classList.toggle('seamatch', !!S.mode);
   $('#ledger').innerHTML = S.players.map((p, i) => {
     const mine = PROPS.filter((t) => S.own[t].o === i);
     return `<div class="pl sheet ${i === S.cur && !S.over ? 'on' : ''} ${p.out ? 'out' : ''}" style="--c:${p.color}">
-      <div class="n"><i></i><span>${esc(p.name)}</span></div><div class="cash">¥${p.cash}</div>
+      <div class="n"><i></i><span>${esc(p.name)}</span></div><div class="cash">${money('¥')}${p.cash}</div>
       <div class="st">${p.out ? '已破产' : p.jail ? '暗房中' : { local: '玩家', ai: '电脑', remote: '在线' }[p.kind] || ''}${p.free.length ? ' · 免冲洗券×' + p.free.length : ''} · ${mine.length} 处</div>
       <div class="chips">${mine.map((t) => `<b class="${S.own[t].m ? 'm' : ''}" style="background:${bandOf(TILES[t])}"></b>`).join('')}</div></div>`;
   }).join('');
@@ -526,7 +558,7 @@ function renderMatch(G) {
 function skillFx(sk, p) {
   const c = CARD[sk.c]; if (!c || FAST) return;
   const box = $('#skfx'); box.innerHTML = `<div class="in" style="--g:${REGIONS[c.region].color}">${cardHTML(sk.c, { count: sk.st >= 3 ? 4 : sk.st >= 2 ? 2 : 1 })}<div class="lab"></div></div>`;
-  box.querySelector('.lab').textContent = `${p?.name || ''} · ${REGIONS[c.region].skill}`;
+  box.querySelector('.lab').textContent = `${p?.name || ''} · ${skillOf(c, R?.game?.S?.mode).skill}`;
   clearTimeout(skillFx.t); skillFx.t = setTimeout(() => { box.innerHTML = ''; }, 2000);
 }
 // the hand of skill cards for the seat in front of this screen; live while that seat may play one
@@ -536,14 +568,14 @@ function renderHand(G) {
   if (!p || !p.hand?.length || S.over) { el.innerHTML = ''; return; }
   const live = handLive && handLive.pi === pi && G.canSkill(pi, 0) !== undefined;
   el.classList.toggle('live', !!live && p.skillTurn !== S.turn);
-  el.innerHTML = p.hand.map((h, k) => cardHTML(h.c, { count: h.st >= 3 ? 4 : h.st >= 2 ? 2 : 1, size: 'xs', used: !!h.u, attrs: `data-k="${k}" title="${esc(CARD[h.c].name + ' · ' + REGIONS[CARD[h.c].region].skill + '：' + skillText(CARD[h.c], h.st))}"` })).join('');
+  el.innerHTML = p.hand.map((h, k) => cardHTML(h.c, { count: h.st >= 3 ? 4 : h.st >= 2 ? 2 : 1, size: 'xs', used: !!h.u, attrs: `data-k="${k}" title="${esc(CARD[h.c].name + ' · ' + skillOf(CARD[h.c], S.mode).skill + '：' + skillText(CARD[h.c], h.st, S.mode))}"` })).join('');
 }
 $('#hand').addEventListener('click', (e) => {
   const pc = e.target.closest('.pc[data-k]'); if (!pc || busyModal) return;
   const G = R?.game; if (!G) return;
   const k = +pc.dataset.k, pi = handLive ? handLive.pi : myHumanSeat(G), h = G.S.players[pi]?.hand?.[k]; if (!h) return;
   const can = handLive && handLive.pi === pi && G.canSkill(pi, k);
-  modal(cardBig(h.c, h.st >= 3 ? 4 : h.st >= 2 ? 2 : 1) + `<p class="note">${h.u ? '这张已经用过了。' : can ? '现在打出吗？' : G.S.players[pi].skillTurn === G.S.turn ? '这回合已经打过一张了。' : '轮到你、掷骰之前才能打出。'}</p><div class="mrow"><button id="hkx">留着</button>${can ? '<button class="go" id="hgo">打出</button>' : ''}</div>`, 'wide');
+  modal(cardBig(h.c, h.st >= 3 ? 4 : h.st >= 2 ? 2 : 1, true, G.S.mode) + `<p class="note">${h.u ? '这张已经用过了。' : can ? '现在打出吗？' : G.S.players[pi].skillTurn === G.S.turn ? '这回合已经打过一张了。' : '轮到你、掷骰之前才能打出。'}</p><div class="mrow"><button id="hkx">留着</button>${can ? '<button class="go" id="hgo">打出</button>' : ''}</div>`, 'wide');
   closable = () => {}; $('#hkx').onclick = closeModal;
   if (can) $('#hgo').onclick = () => { closeModal(); const f = handLive; handLive = null; f.play(k); };
 });
@@ -722,12 +754,13 @@ function finishMatch(G, mePi, online) {
     const res = settle({ rank, n, stats: st, online, turns: Math.round(S.turn / n) });
     p.coins += res.coins; p.stats.games++; if (rank === 0) p.stats.wins++; if (online) p.stats.online++; p.stats.coinsEarned += res.coins; p.stats.bestWorth = Math.max(p.stats.bestWorth, G.netWorth(mePi));
     const up = SAVE.addXP(res.xp);
-    const SEA = currentSeason(), seaLive = isLive(SEA), stamps = seaLive ? seasonStamps({ rank, n, skills: (S.players[mePi].hand || []).filter((h) => h.u).length }) : 0;
+    const SEA = currentSeason(), seaLive = isLive(SEA), seaMode = S.mode && S.mode === SEA.id ? SEA.mode : null;
+    const stamps = seaLive ? Math.round(seasonStamps({ rank, n, skills: (S.players[mePi].hand || []).filter((h) => h.u).length }) * (seaMode ? seaMode.stampBonus : 1)) : 0;
     const seaFrom = SAVE.ss(SEA.id).pts; if (stamps) SAVE.addStamps(SEA.id, stamps);
     const seaNew = SEA.tiers.filter((t) => seaFrom < t.at && SAVE.ss(SEA.id).pts >= t.at).length;
     SAVE.record({ at: Date.now(), rank: rank + 1, n, coins: res.coins, xp: res.xp, online, worth: G.netWorth(mePi), names: S.players.map((q) => q.name).slice(0, 4), tally: !!S.byTally });
     SAVE.save();
-    gainHTML = `<div class="gain">${res.lines.map(([l, v]) => `<span>${esc(l)}</span><span class="film">+${v}</span>`).join('')}<span><b>合计</b></span><span class="film">+${res.coins} 胶片</span><span>经验</span><span>+${res.xp}</span>${stamps ? `<span>${SEA.id.toUpperCase()} ${esc(SEA.stampName)}</span><span style="color:#2f5f8a">+${stamps} 枚</span>` : ''}</div>${seaNew ? `<div class="lvup" style="background:#3d7aa6;color:#f3ead6">赛季之路解锁了 ${seaNew} 档奖励，去「赛季 ${SEA.id.toUpperCase()}」领取。</div>` : ''}`;
+    gainHTML = `<div class="gain">${res.lines.map(([l, v]) => `<span>${esc(l)}</span><span class="film">+${v}</span>`).join('')}<span><b>合计</b></span><span class="film">+${res.coins} 胶片</span><span>经验</span><span>+${res.xp}</span>${stamps ? `<span>${SEA.id.toUpperCase()} ${esc(SEA.stampName)}${seaMode ? ` · 赛季对局 ×${seaMode.stampBonus}` : ''}</span><span style="color:#2f5f8a">+${stamps} 枚</span>` : ''}</div>${seaNew ? `<div class="lvup" style="background:#3d7aa6;color:#f3ead6">赛季之路解锁了 ${seaNew} 档奖励，去「赛季 ${SEA.id.toUpperCase()}」领取。</div>` : ''}`;
     lvHTML = `<div class="xp"><i id="sxp" style="width:${fromLv >= MAX_LV ? 100 : Math.round(fromXP / xpNeed(fromLv) * 100)}%"></i></div><p class="note" id="sxpt">Lv ${fromLv}</p>${up ? `<div class="lvup">升到 ${p.level} 级！成长之路上有 ${SAVE.claimable().length} 个奖励等你去领。</div>` : ''}`;
   }
   modal(`<div class="band" style="background:#3a2a20"><small>${S.byTally ? '提前结算' : '对局结束'}</small><h2>${esc(S.players[S.ranks[0]]?.name || '')} 赢了</h2></div><table class="rents">${rankRows}</table>${gainHTML}${lvHTML}<div class="mrow"><button class="go" id="sback">回大厅</button></div>`, 'wide');
@@ -798,6 +831,20 @@ function roadSheet() {
   $('#mcard').onclick = (e) => { const b = e.target.closest('button[data-claim]'); if (!b) return; const r = SAVE.claim(+b.dataset.claim); if (r) toast(r.coins ? `领到 ${r.coins} 胶片` : r.pack ? '领到一个卡包，去「卡包与卡册」拆开' : `领到「${item(r.item)?.name}」`); roadSheet(); renderMe(); };
   $('#rdx').onclick = () => { closeModal(); renderMe(); };
 }
+// ---- a season match's rules, shown when it starts (the host waits for 开始; guests just read) and from the 玩法 button --------
+function seasonRules(S, wait) {
+  const SE = seasonById(S.mode), M = SE?.mode; if (!M || FAST) return Promise.resolve();
+  return new Promise((res) => {
+    modal(`<div class="srules" style="--d:${SE.colors.deep};--l:${SE.colors.lake}"><div class="srh"><small>SEASON ${SE.no} · 赛季对局</small><h2>${esc(M.name)}</h2><span>${esc(SE.name)} · ${esc(SE.en)}</span></div>
+      <div class="srl">${M.rules.map(([k, v]) => `<div><b>${esc(k)}</b><p>${esc(v)}</p></div>`).join('')}</div>
+      <div class="sdice"><span>湖光骰</span>${['whistle', 'whistle', 'drop', 'drop', 'sail', 'mist'].map((f) => `<i class="die lake" data-f="${f}"><b>${LAKE_ICON[f]}</b><small>${LAKE_FACE_NAME[f]}</small></i>`).join('')}</div>
+      <div class="mrow"><button class="go" id="srgo">${wait ? '发车' : '知道了'}</button></div></div>`, 'wide');
+    closable = () => res();
+    $('#srgo').onclick = () => { closeModal(); res(); };
+  });
+}
+$('#bRules')?.addEventListener('click', () => { if (R?.game?.S?.mode) seasonRules(R.game.S, false); });
+
 // ---- the season page: theme, stamp road, season cards, season pack ------------------------------------------------------
 function seasonSheet() {
   const S = currentSeason(), draw = () => {
@@ -813,6 +860,7 @@ function seasonSheet() {
       <div class="hero" style="background-image:linear-gradient(100deg,rgba(20,40,62,.92) 30%,rgba(20,40,62,.35)),url(photos/${S.cover}.jpg)">
         <div class="ht"><small>SEASON ${S.no} · ${esc(S.place)} · ${esc(S.roll)}</small><h2>${esc(S.name)}</h2><em>${esc(S.en)}</em>
           <p>${esc(S.blurb)}</p><span class="dates">${(() => { const w = seaWindow(S) || S; return `${w.rerun ? '返场 · ' : ''}${w.start.replace(/-/g, '.')} — ${w.end.replace(/-/g, '.')} · ${live ? `还剩 ${daysLeft(S)} 天` : '已结束'}`; })()}</span>
+          ${S.mode && live ? `<div class="mrow" style="justify-content:flex-start;margin:12px 0 4px"><button class="go seago" data-seaplay="1">开一局赛季对局 · ${esc(S.mode.name)}</button><button data-searules="1">看玩法</button></div>` : ''}
           <small class="srule">每个赛季两周（${SEASON_DAYS} 天）。第 ${RERUN_AFTER} 个赛季开始后，往期赛季会轮流返场：返场期间赛季包重新上架，邮戳和赛季之路接着上次的进度。</small></div>
         <div class="hp">${packFace(S.pack, p.packs[S.pack] || 0)}<div class="mrow" style="justify-content:center"><button data-pbuy2="1" ${p.coins < 300 || !live ? 'disabled' : ''}><span class="film">300</span>&nbsp;买一包</button><button class="go" data-popen2="1" ${p.packs[S.pack] > 0 ? '' : 'disabled'}>拆开（${p.packs[S.pack] || 0}）</button></div>
           <small class="pity">再开 ${PITY - ss.pity} 包必出赛季传说</small></div></div>
@@ -825,6 +873,8 @@ function seasonSheet() {
     $('#mcard').onclick = (e) => {
       const b = e.target.closest('button');
       if (b?.dataset.tier) { const r = SAVE.claimTier(S.id, +b.dataset.tier); if (r) { toast('领到 ' + rewardText(r, item)); if (r.item === S.frame) { SAVE.equip('frame', r.item); applyEquip(); } } draw(); renderMe(); return; }
+      if (b?.dataset.seaplay) { closeModal(); quickStart(S.id); return; }
+      if (b?.dataset.searules) { seasonRules({ mode: S.id }, false).then(() => seasonSheet()); return; }
       if (b?.dataset.pbuy2) { if (SAVE.buyPack(S.pack)) toast('买了一包' + S.name + '赛季包'); draw(); renderMe(); return; }
       if (b?.dataset.popen2) { openPack(S.pack, () => { seasonSheet(); renderMe(); }); return; }
       if (b?.dataset.sset) { const r = SAVE.claimSet(S.id); if (r) toast(`集齐了！领到 ${r.coins} 胶片和称号「${r.title}」`); draw(); renderMe(); return; }

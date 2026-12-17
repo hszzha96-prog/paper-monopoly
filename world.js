@@ -133,6 +133,8 @@ const BOARD_THEMES = {
   'b.oat': { sheet: '#e7e0cd', tiles: ['#ebe4d2', '#f2ecdd'], ink: '#3a2a20', quads: ['#c9cc9f', '#cfd3c0', '#bfc5a0', '#cdc4ac'], fields: ['#d6c27a', '#b5bd7d', '#cfd08c', '#a9b878'], sea: '#6aa2a4', seaDeep: '#43818a', river: '#5f9a83', plaza: '#d8cdb4', lane: '#ece2c9', edge: '#cbb995' },
   'b.blossom': { sheet: '#efdedb', tiles: ['#f1e2df', '#f7ece9'], ink: '#4a2a2c', quads: ['#dcc6c4', '#d3d7c9', '#cdd0b3', '#ddd0c2'], fields: ['#e3c3c8', '#d9b0b8', '#cfd08c', '#e6d3a6'], sea: '#86b0b2', seaDeep: '#6a9a9f', river: '#7fae9c', plaza: '#e6d6cf', lane: '#f3e2e0', edge: '#c9a3a2' },
   'b.cyan': { sheet: '#c9d9df', tiles: ['#d9e5ea', '#e5eef1'], ink: '#1f3a4f', quads: ['#a9c3cd', '#b9cdd5', '#9fb9c3', '#b3c7cf'], fields: ['#8fb1c0', '#a6c2cf', '#7ea3b4', '#b9d0da'], sea: '#4f7f98', seaDeep: '#3a6884', river: '#467a90', plaza: '#c3d4db', lane: '#dbe7ec', edge: '#7f9fae' },
+  // the S1 season board: lake water, fell greens, blue ink
+  'b.lake': { cur: '湖光', sheet: '#a9c6d3', tiles: ['#c6dbe3', '#d6e6ec'], ink: '#1b3550', quads: ['#8fb4c4', '#a3c2a6', '#86adbf', '#9dbfb0'], fields: ['#7fa98a', '#98bb8c', '#6f9f92', '#a9c79a'], sea: '#2f6f9a', seaDeep: '#1f4c72', river: '#2f6f9a', plaza: '#b7cfd8', lane: '#d2e3ea', edge: '#4f7c95' },
   'b.night': { sheet: '#2f3548', tiles: ['#363c50', '#3e455b'], ink: '#efe5cf', quads: ['#3b4a52', '#34465a', '#40495a', '#463f52'], fields: ['#4d5a4a', '#55604c', '#4a5650', '#5a5c48'], sea: '#2f5a6a', seaDeep: '#244a5a', river: '#2f5e56', plaza: '#4a4a58', lane: '#4a5068', edge: '#1f2433' },
 };
 
@@ -211,6 +213,19 @@ const TOKEN_ART = {
   camera: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#3a2a20'); D.rect(g, -0.22, 0, 0.44, 0.55); D.rect(g, -0.6, 0, 1.2, 0.14); g.fillStyle = ink('#2c2826'); D.rect(g, -1.15, 0.5, 2.3, 1.35, 0.14); g.fillStyle = ink('#d9d2c2'); D.rect(g, -1.05, 1.6, 2.1, 0.42, 0.08); D.rect(g, 0.45, 1.95, 0.4, 0.18); g.fillStyle = ink('#bfb6a4'); D.ell(g, 0, 1.15, 0.58, 0.58); g.fillStyle = ink('#2c2826'); D.ell(g, 0, 1.15, 0.44, 0.44); g.fillStyle = ink('#4f8f96'); D.ell(g, 0, 1.15, 0.26, 0.26); g.fillStyle = ink(C.red); D.ell(g, -0.7, 1.75, 0.09, 0.09); g.fillStyle = ink('#a4c6c8', 'print'); D.ell(g, 0.07, 1.22, 0.08, 0.08); }, { w: 2.4, h: 2.2, name: 'token-camera' }),
   bus: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#2a2422'); D.rect(g, -1.0, 0, 2.0, 0.3); D.ell(g, -0.65, 0.3, 0.26, 0.26); D.ell(g, 0.65, 0.3, 0.26, 0.26); g.fillStyle = ink(C.red); D.rect(g, -1.15, 0.3, 2.3, 1.95, 0.16); g.fillStyle = ink('#f1e4c8'); D.rect(g, -1.15, 1.2, 2.3, 0.12); g.fillStyle = ink('#34474c'); for (let i = 0; i < 3; i++) { D.rect(g, -0.98 + i * 0.68, 1.45, 0.52, 0.5); D.rect(g, -0.98 + i * 0.68, 0.6, 0.52, 0.45); } }, { w: 2.4, h: 2.3, name: 'token-bus' }),
   dog: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#c9782f'); D.ell(g, -0.1, 0.62, 0.72, 0.62); D.rect(g, -0.7, 0, 0.3, 0.6); D.rect(g, 0.25, 0, 0.3, 0.6); D.ell(g, -0.85, 1.0, 0.24, 0.3, 0.6); D.ell(g, 0.55, 1.55, 0.5, 0.45); D.poly(g, [[0.2, 1.8], [0.28, 2.3], [0.55, 1.9]]); D.poly(g, [[0.6, 1.9], [0.85, 2.3], [0.95, 1.8]]); g.fillStyle = ink('#f3e4c8'); D.ell(g, 0.75, 1.42, 0.32, 0.24); D.ell(g, 0.25, 0.7, 0.3, 0.36); g.fillStyle = ink(C.red); D.rect(g, 0.15, 1.1, 0.75, 0.12); g.fillStyle = ink('#2a1e18', 'print'); D.ell(g, 0.68, 1.65, 0.06, 0.06); D.ell(g, 1.02, 1.48, 0.07, 0.06); }, { w: 2.2, h: 2.4, name: 'token-dog' }),
+  // the S1 steam locomotive: lake-blue boiler, red buffer beam, tall chimney with two cotton puffs of steam
+  steam: () => P2.drawnPiece((g, ink) => {
+    g.fillStyle = ink('#2a2422'); D.rect(g, -1.75, 0.25, 3.5, 0.22);
+    g.fillStyle = ink('#24496b'); D.rect(g, -1.45, 0.45, 2.1, 0.95, 0.42); D.rect(g, 0.55, 0.45, 1.2, 1.55, 0.06);
+    g.fillStyle = ink('#3d7aa6'); D.rect(g, -1.4, 0.95, 2.0, 0.16);
+    g.fillStyle = ink('#e9dcc2'); D.rect(g, 0.75, 1.42, 0.8, 0.42, 0.05);
+    g.fillStyle = ink('#2a2422'); D.rect(g, 0.45, 1.98, 1.4, 0.16); D.rect(g, -1.15, 1.32, 0.38, 0.55); D.rect(g, -1.27, 1.82, 0.62, 0.14);
+    g.fillStyle = ink('#c99532'); D.ell(g, -0.25, 1.43, 0.17, 0.12);
+    g.fillStyle = ink('#b8402f'); D.rect(g, -1.85, 0.3, 0.22, 0.5);
+    g.fillStyle = ink('#2a2422'); for (const x of [-0.95, -0.2]) D.ell(g, x, 0.28, 0.3, 0.3); D.ell(g, 1.15, 0.36, 0.38, 0.38);
+    g.fillStyle = ink('#c99532', 'print'); for (const x of [-0.95, -0.2]) D.ell(g, x, 0.28, 0.08, 0.08); D.ell(g, 1.15, 0.36, 0.1, 0.1);
+    g.fillStyle = ink('#f6f1e4'); D.ell(g, -0.85, 2.25, 0.36, 0.26); D.ell(g, -0.35, 2.62, 0.3, 0.22); D.ell(g, 0.1, 2.82, 0.22, 0.17);
+  }, { w: 4.0, h: 3.1, name: 'token-steam' }),
   cup: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#e9dcc2'); D.ell(g, 0, 0.12, 1.15, 0.2); D.rect(g, -1.0, 0, 2.0, 0.14); g.fillStyle = ink('#f3eadb'); D.poly(g, [[-0.8, 1.35], [0.8, 1.35], [0.55, 0.2], [-0.55, 0.2]]); D.ell(g, 0.92, 0.85, 0.3, 0.32); g.fillStyle = ink(C.lavender); D.poly(g, [[-0.74, 1.08], [0.74, 1.08], [0.69, 0.86], [-0.69, 0.86]]); g.fillStyle = ink('#e6d9bf'); D.ell(g, -0.15, 1.75, 0.18, 0.28); D.ell(g, 0.2, 2.1, 0.16, 0.26); D.rect(g, -0.25, 1.3, 0.2, 0.4); D.rect(g, 0.05, 1.3, 0.2, 0.8); }, { w: 2.6, h: 2.5, name: 'token-cup' }),
   sheep: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink('#2d2622'); D.rect(g, -0.6, 0, 0.2, 0.6); D.rect(g, 0.4, 0, 0.2, 0.6); g.fillStyle = ink('#f1e8d6'); D.ell(g, -0.05, 1.0, 0.95, 0.6); g.fillStyle = ink('#fbf5e8'); for (let i = 0; i < 5; i++) D.ell(g, -0.6 + i * 0.28, 1.45 + (i % 2) * 0.08, 0.24, 0.2); g.fillStyle = ink('#2d2622'); D.ell(g, 0.92, 1.2, 0.32, 0.26, -0.4); D.ell(g, 0.82, 1.45, 0.14, 0.08, 0.6); g.fillStyle = ink('#f3e4c8', 'print'); D.ell(g, 1.02, 1.25, 0.05, 0.05); }, { w: 2.6, h: 1.9, name: 'token-sheep' }),
   boat: () => P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.red); D.poly(g, [[-1.05, 0.45], [1.05, 0.45], [0.75, 0], [-0.75, 0]]); g.fillStyle = ink('#f1e4c8'); D.rect(g, -0.9, 0.36, 1.8, 0.09); g.fillStyle = ink('#5a4030'); D.rect(g, -0.05, 0.4, 0.1, 1.9); g.fillStyle = ink('#f6efe0'); D.poly(g, [[0.05, 0.6], [0.05, 2.25], [0.95, 0.65]]); g.fillStyle = ink(C.teal); D.poly(g, [[-0.05, 0.75], [-0.05, 1.9], [-0.7, 0.78]]); g.fillStyle = ink(C.mustard); D.poly(g, [[0.05, 2.25], [0.45, 2.15], [0.05, 2.05]]); }, { w: 2.3, h: 2.35, name: 'token-boat' }),
@@ -302,7 +317,7 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
         tornRect(-w / 2 + 0.35, d / 2 - 2.0, w / 2 - 0.35, d / 2 - 0.35, band, 'rgba(255,246,226,0.6)', 0.08);
         g.fillStyle = P2.rgba('#fff6e2', 0.35); for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(-w / 2 + 0.9 + k * (w - 1.8) / 8, d / 2 - 1.75, 0.09, 0, 7); g.fill(); }
         g.fillStyle = P2.rgba(th.ink, 0.8); g.font = `600 0.62px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const lab = t.price ? '¥' + t.price : t.amount ? '付 ' + t.amount : '';
+        const lab = t.price ? (th.cur || '¥') + t.price : t.amount ? '付 ' + t.amount : '';
         if (lab) g.fillText(lab, 0, d / 2 - 2.6);
       }
       if (G.corner) {
@@ -338,7 +353,7 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
   const cardSpec = (i, frame) => {
     const t = TILES[i], G = tileGeo(i), w = G.corner ? 7.0 : 5.2, h = G.corner ? 8.2 : 6.6, o = over[i];
     const img = (o && photos[o.photo]) || photos[t.photo];
-    const base = photoPaint(img, { band: tileBand(t), title: fitText(o?.name || t.name, 8), sub: t.sub, foot: t.price ? '¥' + t.price : '', frame });
+    const base = photoPaint(img, { band: tileBand(t), title: fitText(o?.name || t.name, 8), sub: t.sub, foot: t.price ? (BOARD_THEMES[boardTheme]?.cur || '¥') + t.price : '', frame });
     const paint = !o || (!o.gem && !o.by) ? base : (P) => {
       base(P);
       const { box } = P, r = box.w * 0.11, x = box.x0 + r * 1.35, y = box.h * 0.2 + r * 0.9;
@@ -370,9 +385,9 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
     if (frame === frameId) return; frameId = frame;
     for (let i = 0; i < 40; i++) { reprintOne(i); if (i % 4 === 3) await new Promise((res) => setTimeout(res, 0)); }
   }
-  async function setBoard(list = []) {   // only the squares whose print changed are reprinted
-    over = list; let n = 0;
-    for (let i = 0; i < 40; i++) if (printed[i] !== keyOf(i)) { reprintOne(i); if (++n % 3 === 0) await new Promise((res) => setTimeout(res, 0)); }
+  async function setBoard(list = [], frame = null) {   // only the squares whose print changed are reprinted (all, on a new frame)
+    over = list; let n = 0; const all = !!frame && frame !== frameId; if (frame) frameId = frame;
+    for (let i = 0; i < 40; i++) if (all || printed[i] !== keyOf(i)) { reprintOne(i); if (++n % 3 === 0) await new Promise((res) => setTimeout(res, 0)); }
     return n;
   }
 
@@ -508,8 +523,9 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
 
   // ---- 7. tokens, houses, pennants (made at run time) ---------------------------------------------------------------
   await tick(0.8, '做棋子');
-  const tokens = [];
+  const tokens = [], TRAIN_SLOT = 6;
   const tokenSpot = (tile, slot) => {
+    if (slot === TRAIN_SLOT) { const G = tileGeo(tile); if (G.corner) return at(G, 0, -0.6); return at(G, 0, -1.25); }   // the train rides the outer rim
     const G = tileGeo(tile), a = [-1.35, 1.35, -1.35, 1.35][slot], o = [0.4, 0.4, 2.2, 2.2][slot];
     if (G.corner) { const p = [[-1.6, 1.2], [1.6, 1.2], [-1.6, 3.2], [1.6, 3.2]][slot]; const pa = [-G.out[1], G.out[0]]; return [G.c[0] + pa[0] * p[0] + G.out[0] * p[1], G.c[1] + pa[1] * p[0] + G.out[1] * p[1]]; }
     return at(G, a, o);
@@ -517,7 +533,7 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
   function addToken(slot, kind, color) {
     const [pts, paint] = TOKEN_ART[kind]();
     const fig = crossCard(pts, { paint, paper: H.paper, seed: 500 + slot * 7, thickness: 0.08, edgeWidth: 0.06, pxPerUnit: 70, effects: 1, angle: 90 });
-    fig.scale.setScalar(1.05);
+    fig.scale.setScalar(slot === TRAIN_SLOT ? 1.35 : 1.05);
     const fh = hinge(fig, { open: 0, size: 0.25 }); fh.set(1, 0.4 + slot * 0.25);
     const grp = new T.Group();
     const tab = makeCard(P2.shape.ngon(18, 1.05), { paint: (P) => { P.fill(color); P.layer(P2.shape.ngon(18, 0.72), P2.shade(color, 0.22), { depth: 0.5 }); P.innerShade('#2a1608', { alpha: 0.3 }); }, paper: H.paper, thickness: 0.07, pxPerUnit: 60, seed: 300 + slot });
@@ -528,10 +544,15 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
     const [x, z] = tokenSpot(0, slot); grp.position.set(x, 0, z); grp.rotation.y = tileGeo(0).yaw * DEG + 0.5;
     tokens[slot] = tk; return tk;
   }
-  function moveToken(slot, path, { speed = 1 } = {}) {   // path: tile indices to hop through, in order
+  function moveToken(slot, path, { speed = 1, glide = false } = {}) {   // path: tile indices to hop through, in order
     const tk = tokens[slot];
-    return new Promise((resolve) => { tk.queue.push(...path.map((tile) => ({ tile }))); tk.done = resolve; if (!path.length) resolve(); });
+    return new Promise((resolve) => { tk.queue.push(...path.map((tile) => ({ tile, speed, glide }))); tk.done = resolve; if (!path.length) resolve(); });
   }
+  // ---- the S1 steam train: a neutral token that glides along the rim, puffing
+  function addTrain(tile) { addToken(TRAIN_SLOT, 'steam', '#24496b'); placeToken(TRAIN_SLOT, tile); }
+  const moveTrain = (path) => (tokens[TRAIN_SLOT] ? moveToken(TRAIN_SLOT, path, { speed: 2.2, glide: true }) : Promise.resolve());
+  const placeTrain = (tile) => (tokens[TRAIN_SLOT] ? placeToken(TRAIN_SLOT, tile) : Promise.resolve());
+  const hasTrain = () => !!tokens[TRAIN_SLOT];
   function placeToken(slot, tile) { const tk = tokens[slot], [x, z] = tokenSpot(tile, slot); tk.grp.position.set(x, 0, z); tk.tile = tile; tk.grp.rotation.y = tileGeo(tile).yaw * DEG + 0.5; tk.yawTo = null; return Promise.resolve(); }
   function jumpToken(slot, tile) {                        // straight there in one long hop (go to darkroom, cards)
     const tk = tokens[slot];
@@ -543,7 +564,7 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
       tk.fh.update(dt);
       if (!tk.hop && tk.queue.length) {
         const q = tk.queue.shift(), [x, z] = tokenSpot(q.tile, tk.slot);
-        tk.hop = { from: tk.grp.position.clone(), to: new T.Vector3(x, 0, z), t: 0, dur: q.long ? 0.9 : 0.24, hgt: q.long ? 6 : 1.3, tile: q.tile };
+        tk.hop = { from: tk.grp.position.clone(), to: new T.Vector3(x, 0, z), t: 0, dur: (q.long ? 0.9 : 0.24) / (q.speed || 1), hgt: q.long ? 6 : q.glide ? 0.12 : 1.3, tile: q.tile };
         const dx = x - tk.grp.position.x, dz = z - tk.grp.position.z; if (Math.hypot(dx, dz) > 0.1) tk.yawTo = Math.atan2(dx, dz);
       }
       if (tk.hop) {
@@ -639,7 +660,7 @@ export async function buildWorld({ photos, equip = {}, onProgress = () => {} }) 
   await tick(1, '好了');
 
   return {
-    H, tokens, addToken, moveToken, jumpToken, placeToken, setHouses, setOwner, setMortgaged, tileGeo, outToken, resetBoard,
+    H, tokens, addToken, moveToken, jumpToken, placeToken, addTrain, moveTrain, placeTrain, hasTrain, setHouses, setOwner, setMortgaged, tileGeo, outToken, resetBoard,
     reprintCards, setBoard, setWeather, setLandmarks,
     restyleBoard(id) { if (id === boardTheme) return; boardTheme = id; paintBoard(id); btex.needsUpdate = true; edgeMat.color.set((BOARD_THEMES[id] || BOARD_THEMES['b.oat']).edge); },
     lobby(on) { want.lobby = on; if (on) want.overview = false; user.yaw = 0; user.pitch = 0; user.zoom = 1; },

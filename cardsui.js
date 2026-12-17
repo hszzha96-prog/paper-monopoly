@@ -1,7 +1,7 @@
 // 旅拍大富翁 · 纸雕版 — the card side: card faces, packs and their opening, the album (卡册), and the
 // pre-match deck & placement screen (布阵) where each player picks 8 cards and pins some onto their own squares.
 import { TILES, GROUPS } from './data.js';
-import { CARD, CARDS, RARITY, REGIONS, PACKS, DECK_SIZE, PROP_SLOTS, stars, skillText, autoDeck, autoPlace } from './cards.js';
+import { CARD, CARDS, RARITY, REGIONS, PACKS, DECK_SIZE, PROP_SLOTS, stars, skillText, skillOf, autoDeck, autoPlace } from './cards.js';
 import { SEASONS, seasonById, seasonCards, currentSeason, isLive, PITY } from './seasons.js';
 
 let X = null;   // { modal, closeModal, setClosable, toast, SAVE, esc, onChange }
@@ -19,13 +19,13 @@ export function cardHTML(id, { count = 1, owned = true, size = '', sel = false, 
     ${owned && count ? `<span class="st">${'★'.repeat(st)}</span>` : ''}${count > 1 && owned ? `<span class="cnt">×${count}</span>` : ''}${tag ? `<span class="tag2">${tag}</span>` : ''}
     <b class="nm">${owned ? esc(c.name) : '？？？'}</b><span class="sk">${esc(R.name)} · ${R.skill}</span></div>`;
 }
-export function cardBig(id, count = 1, owned = true) {
-  const c = CARD[id], R = REGIONS[c.region], rr = RARITY[c.r], st = stars(count);
+export function cardBig(id, count = 1, owned = true, mode = null) {
+  const c = CARD[id], R = skillOf(c, mode), rr = RARITY[c.r], st = stars(count);
   const rent = rr.rent > 1 ? `摆在地图上，这块地的租金 ×${rr.rent}；自己买下自己摆的卡再 ×1.2。` : '摆在地图上，自己买下自己摆的卡租金 ×1.2。';
   return `<div class="cbig"><div class="cbl">${cardHTML(id, { count, owned, size: 'lg' })}</div><div class="cbr">
     <small style="color:${rr.color};font-weight:900">${rr.name} · ${rr.k}${c.season ? ` · <span style="color:#2f5f8a">${c.season.toUpperCase()} 赛季限定「${esc(seasonById(c.season)?.name || '')}」</span>` : ''}</small><h2>${owned ? esc(c.name) : '还没收集到'}</h2>
     <p class="note">${esc(R.name)}${owned ? ` · ${'★'.repeat(st)}${'☆'.repeat(3 - st)}（拥有 ${count} 张，${count >= 4 ? '已满星' : `再 ${count >= 2 ? 4 - count : 2 - count} 张升星`}）` : ''}</p>
-    <div class="skbox" style="--g:${R.color}"><b>技能 · ${R.skill}</b><p>${esc(skillText(c, owned ? st : 1))}</p><small>每局每张卡用一次，在掷骰前打出，一回合一张。</small></div>
+    <div class="skbox" style="--g:${R.color}"><b>技能 · ${R.skill}</b><p>${esc(skillText(c, owned ? st : 1, mode))}</p><small>每局每张卡用一次，在掷骰前打出，一回合一张。</small></div>
     <p class="note">${rent}</p></div></div>`;
 }
 

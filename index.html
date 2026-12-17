@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700;900&display=swap" rel="stylesheet">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./",
-  "./game.js": "./game.js?v=3.2.2", "./world.js": "./world.js?v=3.2.2", "./engine.js": "./engine.js?v=3.2.2", "./profile.js": "./profile.js?v=3.2.2", "./net.js": "./net.js?v=3.2.2", "./data.js": "./data.js?v=3.2.2", "./cards.js": "./cards.js?v=3.2.2", "./cardsui.js": "./cardsui.js?v=3.2.2", "./seasons.js": "./seasons.js?v=3.2.2" } }</script>
+  "./game.js": "./game.js?v=3.3.0", "./world.js": "./world.js?v=3.3.0", "./engine.js": "./engine.js?v=3.3.0", "./profile.js": "./profile.js?v=3.3.0", "./net.js": "./net.js?v=3.3.0", "./data.js": "./data.js?v=3.3.0", "./cards.js": "./cards.js?v=3.3.0", "./cardsui.js": "./cardsui.js?v=3.3.0", "./seasons.js": "./seasons.js?v=3.3.0" } }</script>
 <!-- each release bumps ?v= above so a browser never mixes this page with last version's scripts -->
 <style>
 :root{--ink:#3a2a20;--ink2:rgba(58,42,32,.74);--page:#efe5cf;--page2:#e6d9bd;--core:#f8f0df;--red:#a8402f;--teal:#3f7f86;--mustard:#c99532;--sh:0 10px 22px rgba(58,30,10,.3),0 2px 4px rgba(58,30,10,.25);--f:'Noto Serif SC','Noto Serif CJK SC','Songti SC','STSong',Georgia,serif}
@@ -82,7 +82,7 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
     <div class="stats"><div><b id="sg">0</b><span>对局</span></div><div><b id="sw">0</b><span>第一名</span></div><div><b id="so">0</b><span>联机</span></div></div>
   </div>
   <div id="menu">
-    <div class="title sheet"><h1>旅拍大富翁</h1><p class="note" style="margin:4px 0 0">纸雕版 · 你的照片就是地产 · v3.2</p></div>
+    <div class="title sheet"><h1>旅拍大富翁</h1><p class="note" style="margin:4px 0 0">纸雕版 · 你的照片就是地产 · v3.3</p></div>
     <button class="ticket hide" id="mResume" style="--c:#3f7f86"><span class="stub">续</span><span class="tx"><b>继续上一局</b><small id="resumeInfo"></small></span></button>
     <button class="ticket" id="mQuick" style="--c:#a8402f"><span class="stub">开</span><span class="tx"><b>一键配置并开局</b><small>自动选牌布阵，和两位电脑马上开打</small></span></button>
     <button class="ticket" id="mRoom" style="--c:#8a3a2a"><span class="stub">局</span><span class="tx"><b>开个对战房间</b><small>请电脑或朋友入座，开局前布阵</small></span></button>
@@ -156,6 +156,7 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
 </style>
 <div id="ledger"></div>
 <div id="tools">
+  <button id="bRules" class="hide seago">玩法</button>
   <button id="bOver" title="M">全景</button>
   <button id="bMine">我的地产</button>
   <button id="bTrade">交易</button>
@@ -165,7 +166,7 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
   <div id="logw" class="sheet"></div>
 </div>
 <div id="dock" class="sheet">
-  <div id="dice"><div class="die"></div><div class="die red"></div></div>
+  <div id="dice"><div class="die"></div><div class="die red"></div><div class="die lake hide" id="dlake"></div></div>
   <div id="msg"></div>
   <div id="acts"></div>
   <div id="hand"></div>
@@ -360,8 +361,22 @@ body:not(.inmatch) #ledger,body:not(.inmatch) #tools,body:not(.inmatch) #dock,bo
 .seaprog{min-width:260px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.seaprog span{font-family:var(--f);font-style:normal}.seaprog .xp{width:100%;margin:2px 0;background:rgba(243,234,214,.25)}.seaprog .xp i{background:linear-gradient(90deg,#c99532,#f3ead6)}
 .seaprog button{padding:7px 10px;min-height:34px;font-size:13px}
 </style>
+
+<style>
+/* ---- S1 season match ---- */
+.die.lake{width:auto;min-width:58px;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#3d7aa6,#24496b);color:#f3ead6;box-shadow:inset 0 0 0 2px rgba(243,234,214,.35),0 3px 0 rgba(20,40,62,.45)}
+.die.lake b{font-size:20px;line-height:1.05;font-weight:400}.die.lake small{font-size:11px;letter-spacing:.08em;font-weight:700}
+.die.lake[data-f=whistle]{background:linear-gradient(160deg,#b8402f,#7e2a20)}.die.lake[data-f=sail]{background:linear-gradient(160deg,#3f7d66,#285446)}.die.lake[data-f=mist]{background:linear-gradient(160deg,#8f9aa3,#5d6870)}
+.seago{background:linear-gradient(100deg,#24496b,#3d7aa6)!important;color:#f3ead6!important}
+body.seamatch .pl .cash{color:#24496b}
+.srules .srh{padding:16px 18px;margin:-6px -6px 12px;border-radius:3px;background:linear-gradient(100deg,var(--d),var(--l));color:#f3ead6}
+.srules .srh small{letter-spacing:.12em;font-size:12px;opacity:.85}.srules .srh h2{font-size:34px;font-weight:900;margin:2px 0}.srules .srh span{font-family:Georgia,serif;font-style:italic;opacity:.9}
+.srl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.srl div{padding:10px 12px;border-left:5px solid #3d7aa6;background:rgba(238,242,244,.85);border-radius:2px}
+.srl b{color:#24496b}.srl p{margin:3px 0 0;font-size:14px;line-height:1.5}
+.sdice{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0 2px}.sdice>span{font-weight:700;color:#24496b;margin-right:4px}.sdice .die.lake{height:54px;animation:none}
+</style>
 <div id="modal"><div id="mcard" class="sheet"></div></div>
 
-<script type="module" src="./game.js?v=3.2.2"></script>
+<script type="module" src="./game.js?v=3.3.0"></script>
 </body>
 </html>

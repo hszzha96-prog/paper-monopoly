@@ -12,18 +12,26 @@ export const PROPS = TILES.map((t, i) => i).filter((i) => ['prop', 'rail', 'util
 export const groupTiles = (g) => TILES.map((t, i) => i).filter((i) => TILES[i].g === g);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const P = (p) => ({ p }), T = (t) => ({ t }), E = (em) => ({ em: String(em) });
+// ---- season modes. 's1' 环湖小火车: a third die (湖光骰), a neutral steam train that runs station to station round the
+// lake carrying everyone it passes, tickets for the station owners, and money counted as 湖光值 (shown as 💧)
+export const LAKE_FACES = ['whistle', 'whistle', 'drop', 'drop', 'sail', 'mist'];
+export const LAKE_FACE_NAME = { whistle: '汽笛', drop: '水滴', sail: '顺风', mist: '薄雾' };
+export const STATIONS = [5, 15, 25, 35];
+export const TRAIN = { fare: 50, ride: 20, sail: 2, drop: 20, dropPerStation: 10 };
+const nextStation = (from) => STATIONS.find((s) => s > from) ?? STATIONS[0];
 
 // seats: [{ name, art, color, kind: 'ai'|'local'|'remote', peer?, deck: [cardIds], stars: { id: n }, place: { slot: cardId } }]
-export function newState(seats) {
+export function newState(seats, opts = {}) {
   const cards = TILES.map(() => null);
   for (const s of PROP_SLOTS) cards[s] = { c: DEFAULT_ON[s], by: -1 };
   seats.forEach((st, pi) => { for (const [slot, id] of Object.entries(st.place || {})) if (PROP_SLOTS.includes(+slot) && CARD[id]) cards[+slot] = { c: id, by: pi }; });
   return {
     cards,
     v: 2, turn: 0, cur: 0, doubles: 0, bankHouses: 32, bankHotels: 12, over: false, ranks: [], dice: [3, 4, 0],
+    mode: opts.mode || null, ...(opts.mode === 's1' ? { train: { pos: STATIONS[0], runs: 0 }, lake: 'mist' } : {}),
     players: seats.map((s) => ({ name: s.name, art: s.art, color: s.color, kind: s.kind, peer: s.peer || null, me: !!s.me, cash: 1500, pos: 0, jail: 0, free: [], out: false,
       hand: s.noSkill ? [] : (s.deck || []).filter((id) => CARD[id]).slice(0, 8).map((c) => ({ c, st: Math.max(1, Math.min(3, +(s.stars || {})[c] || 1)), u: 0 })), buff: { move: 0, rin: 1, rout: 1, again: 0 }, skillTurn: -1,
-      stats: { rentGot: 0, rentPaid: 0, bought: 0, built: 0, sets: 0, skills: 0 } })),
+      stats: { rentGot: 0, rentPaid: 0, bought: 0, built: 0, sets: 0, skills: 0, rides: 0 } })),
     own: TILES.map(() => ({ o: -1, h: 0, m: false })),
     chance: shuffle(CHANCE.map((c, i) => i)), chest: shuffle(CHEST.map((c, i) => i)), log: [], msg: [], card: null,
   };
@@ -326,7 +334,7 @@ export class Game {
   canSkill(pi, k) { const p = this.S.players[pi], h = p?.hand?.[k]; return !!h && !h.u && !p.jail && p.skillTurn !== this.S.turn && !p.out; }
   async useSkill(pi, k) {
     const S = this.S, p = S.players[pi], h = p.hand[k]; if (!this.canSkill(pi, k)) return false;
-    const card = CARD[h.c], R = REGIONS[card.region], v = skillValue(card, h.st);
+    const card = CARD[h.c], R0 = REGIONS[card.region], R = S.mode && R0[S.mode] ? { ...R0, ...R0[S.mode] } : R0, v = skillValue(card, h.st);
     h.u = 1; p.skillTurn = S.turn; p.stats.skills++;
     S.skill = { n: (S.skill?.n || 0) + 1, pi, c: h.c, st: h.st };
     this.note(P(pi), ` 打出「${card.name}」· ${R.skill}`); this.say(P(pi), ' 打出 ', E(R.skill), `：${R.desc(v)}`); this.io.changed();
@@ -348,7 +356,11 @@ export class Game {
         if (!built) { p.cash += 100; this.note(P(pi), ' 还没有整组，收 ¥100。'); }
         break;
       }
-      case 'coast': case 'lakes': {
+      case 'lakes': if (S.mode === 's1' && S.train) {   // 包车: the train comes to you and carries you on; this ticket is yours
+        p.cash += v; S.train.pos = p.pos; this.io.changed(); await this.io.fx('trainjump', p.pos); await this.trainRun(pi, true); break;
+      }   // otherwise the ordinary lakes skill, below
+      // falls through
+      case 'coast': {
         let k2 = p.pos, guard = 0;
         if (card.region === 'coast') { do k2 = (k2 + 1) % 40; while (TILES[k2].type !== 'rail'); }
         else { do { k2 = (k2 + 1) % 40; guard++; } while (guard < 40 && !(PROPS.includes(k2) && S.own[k2].o < 0)); }
@@ -374,7 +386,37 @@ export class Game {
   }
 
   // ---- a turn -------------------------------------------------------------------------------------------------------
-  roll() { const d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; this.S.dice = [d[0], d[1], (this.S.dice[2] || 0) + 1]; this.io.fx('dice', d[0], d[1]); this.io.changed(); return d; }
+  roll() {
+    const S = this.S, d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+    S.dice = [d[0], d[1], (S.dice[2] || 0) + 1];
+    if (S.mode === 's1') S.lake = LAKE_FACES[Math.floor(Math.random() * 6)];
+    this.io.fx('dice', d[0], d[1], S.mode === 's1' ? S.lake : null); this.io.changed(); return d;
+  }
+  // ---- S1: the steam train round the lake ------------------------------------------------------------------------------
+  stationsOf(pi) { return STATIONS.filter((t) => this.S.own[t].o === pi).length; }
+  async trainRun(caller, charter = false) {   // the train runs to the next station; everyone it passes rides along
+    const S = this.S; if (!S.train || S.over) return;
+    const from = S.train.pos, to = nextStation(from), span = (to - from + 40) % 40, path = [];
+    for (let k = 1; k <= span; k++) path.push((from + k) % 40);
+    const riders = this.alive().filter((k) => { const p = S.players[k]; return !p.jail && (p.pos - from + 40) % 40 < span; });
+    this.say('汽笛一响，', E('环湖小火车'), ' 从', T(from), '开往', T(to), riders.length ? '，沿途的人都上了车。' : '。');
+    this.note(E('小火车'), ' 从', T(from), '开到', T(to), riders.length ? `，载上 ${riders.map((k) => S.players[k].name).join('、')}。` : '。');
+    S.train.pos = to; S.train.runs++; this.io.changed();
+    await this.io.fx('train', path);
+    const o = S.own[to];
+    if (charter) { S.players[caller].cash += TRAIN.fare; this.note(P(caller), ` 包车，这一趟车票 ${TRAIN.fare} 归自己。`); }
+    else if (o.o >= 0 && !o.m && !S.players[o.o].out) { S.players[o.o].cash += TRAIN.fare; S.players[o.o].stats.rentGot += TRAIN.fare; this.note(P(o.o), ` 的`, T(to), `收到车票 ${TRAIN.fare}。`); }
+    this.io.changed();
+    for (const k of riders) {
+      const p = S.players[k]; if (p.out || S.over) continue;
+      if (p.pos + ((to - p.pos + 40) % 40) >= 40) { p.cash += 200; this.note(P(k), ' 坐车经过出发，领 200。'); }
+      p.pos = to; p.cash += TRAIN.ride; p.stats.rides = (p.stats.rides || 0) + 1;
+      this.note(P(k), ` 坐小火车到站，看了一路湖景，湖光值 +${TRAIN.ride}。`); this.io.changed();
+      await this.io.fx('jump', k, to); await this.io.wait(250);
+      await this.land(k, [0, 0]);
+    }
+    this.io.changed();
+  }
   async jailTurn(pi) {
     const S = this.S, p = S.players[pi];
     const how = await this.ask(pi, { kind: 'jail', canPay: p.cash >= 50, hasCard: p.free.length > 0, round: p.jail });
@@ -415,9 +457,14 @@ export class Game {
           d = this.roll(); await this.io.wait(p.kind === 'ai' ? 600 : 450);
           if (d[0] === d[1]) { S.doubles++; if (S.doubles === 3) { this.note(P(pi), ' 连掷三次双数，进暗房。'); await this.toJail(pi); break; } again = true; }
         }
-        this.say(P(pi), ' 掷出 ', E(`${d[0]} + ${d[1]} = ${d[0] + d[1]}`), d[0] === d[1] && again ? '，双数！' : '');
-        await this.moveSteps(pi, d[0] + d[1]);
+        const face = S.mode === 's1' ? S.lake : null;
+        let steps = d[0] + d[1];
+        if (face === 'sail') steps += TRAIN.sail;
+        this.say(P(pi), ' 掷出 ', E(`${d[0]} + ${d[1]} = ${d[0] + d[1]}`), d[0] === d[1] && again ? '，双数！' : '', face ? ` 湖光骰：${LAKE_FACE_NAME[face]}${face === 'sail' ? `，多走 ${TRAIN.sail} 格` : face === 'whistle' ? '，走完小火车发车' : face === 'drop' ? '，走完接一滴湖光' : ''}。` : '');
+        await this.moveSteps(pi, steps);
         await this.land(pi, d);
+        if (face === 'drop' && !p.out && !S.over) { const v = TRAIN.drop + TRAIN.dropPerStation * this.stationsOf(pi); p.cash += v; this.note(P(pi), ` 接住一滴湖光，湖光值 +${v}。`); this.io.changed(); }
+        if (face === 'whistle' && !p.out && !S.over) { await this.io.wait(300); await this.trainRun(pi); }
         if (p.jail) again = false;
         if (!again && p.buff?.again && !p.jail && !p.out) { p.buff.again = 0; again = true; this.note(P(pi), ' 坐上双层巴士，再掷一次。'); }
         if (again && !p.out) { this.say(P(pi), ' 掷出双数，再掷一次。'); await this.io.wait(700); }
